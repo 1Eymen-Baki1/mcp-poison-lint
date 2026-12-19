@@ -1,0 +1,63 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mcp-poison-lint"
+dynamic = ["version"]
+description = "Offline static scanner for poisoned MCP configs, SKILL.md files, agent prompts and tool definitions."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "mcp-poison-lint contributors" }]
+keywords = [
+  "mcp",
+  "model-context-protocol",
+  "prompt-injection",
+  "tool-poisoning",
+  "supply-chain",
+  "security",
+  "linter",
+  "sarif",
+  "ai-agents",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Information Technology",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Security",
+  "Topic :: Software Development :: Quality Assurance",
+]
+dependencies = []
+
+[project.optional-dependencies]
+yaml = ["PyYAML>=6.0"]
+dev = ["pytest>=7.4"]
+
+[project.scripts]
+mcp-lint = "mcp_poison_lint.cli:main"
+mcp-poison-lint = "mcp_poison_lint.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/OWNER/mcp-poison-lint"
+Issues = "https://github.com/OWNER/mcp-poison-lint/issues"
+
+[tool.setuptools.dynamic]
+version = { attr = "mcp_poison_lint.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra"

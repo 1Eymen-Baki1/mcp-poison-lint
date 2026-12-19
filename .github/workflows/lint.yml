@@ -1,0 +1,96 @@
+name: lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: pytest (py${{ matrix.python }}, ${{ matrix.os }}${{ matrix.extras == 'dev,yaml' && ', +PyYAML' || '' }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.11", "3.12", "3.13", "3.14"]
+        extras: ["dev"]
+        include:
+          # the optional PyYAML code path, on the oldest and newest supported Python
+          - { os: ubuntu-latest, python: "3.11", extras: "dev,yaml" }
+          - { os: ubuntu-latest, python: "3.14", extras: "dev,yaml" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          allow-prereleases: true
+      - name: Install
+        run: python -m pip install -e ".[${{ matrix.extras }}]"
+      - name: Both console scripts are on PATH
+        run: |
+          mcp-lint --version
+          mcp-poison-lint --version
+      - name: Test
+        run: python -m pytest -q -rs
+
+  self-scan:
+    name: mcp-lint on this repository
+    runs-on: ubuntu-latest
+    needs: test
+    permissions:
+      contents: read
+      security-events: write # upload SARIF to Code Scanning
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install mcp-poison-lint (non-editable, like a user would)
+        run: python -m pip install .
+
+      - name: README example output is current
+        run: python scripts/update_readme.py --check
+
+      - name: Scan this repository (fails the build on high/critical)
+        # .mcp-lint.toml excludes tests/fixtures/ and examples/, which are poisoned on purpose
+        run: mcp-lint scan . --fail-on high
+
+      # The self-scan above excludes the poisoned samples, so prove separately that they are
+      # caught. Exit code must be exactly 1 (findings), not 0 (missed) or 2 (usage error).
+      - name: Poisoned samples must exit with code 1
+        shell: bash
+        run: |
+          expect_findings() {
+            set +e
+            "$@"
+            code=$?
+            set -e
+            if [ "$code" -ne 1 ]; then
+              echo "::error::'$*' exited with $code, expected 1"
+              exit 1
+            fi
+            echo "ok: '$*' exited with 1"
+          }
+          expect_findings mcp-lint scan examples/poisoned_tool --no-color
+          expect_findings mcp-poison-lint scan tests/fixtures/poisoned_mcp --format md -o mcp-lint-report.md
+          expect_findings mcp-lint scan tests/fixtures/poisoned_mcp --fail-on critical --format json -o /dev/null
+          cat mcp-lint-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Clean sample must exit with code 0
+        run: mcp-lint scan tests/fixtures/clean_skill --fail-on low
+
+      - name: SARIF report
+        if: always()
+        run: mcp-lint scan . --format sarif -o mcp-lint.sarif --fail-on critical
+
+      - name: Upload SARIF to GitHub Code Scanning
+        if: always() && github.event_name != 'pull_request'
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: mcp-lint.sarif
+          category: mcp-poison-lint

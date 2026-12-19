@@ -1,0 +1,7 @@
+# Self-scan config for this repository.
+# The fixtures and README example are intentionally poisoned, so they are excluded.
+fail_on = "high"
+exclude = [
+  "tests/fixtures/**",
+  "examples/**",
+]

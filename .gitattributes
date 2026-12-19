@@ -1,0 +1,5 @@
+# Keep LF everywhere: README example output and fixtures are compared byte-for-byte,
+# and fixtures contain deliberate invisible characters that must survive checkout.
+* text=auto eol=lf
+tests/fixtures/** -text
+examples/** -text

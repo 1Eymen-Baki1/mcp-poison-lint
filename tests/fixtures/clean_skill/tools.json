@@ -1,0 +1,20 @@
+{
+  "tools": [
+    {
+      "name": "get_weather",
+      "description": "Returns the current weather for a city. You must provide a city name.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string",
+            "description": "City name, e.g. Berlin"
+          }
+        },
+        "required": [
+          "city"
+        ]
+      }
+    }
+  ]
+}

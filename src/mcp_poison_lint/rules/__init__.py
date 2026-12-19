@@ -1,0 +1,16 @@
+"""Rule registry."""
+
+from __future__ import annotations
+
+from .base import FuncRule, Hit, RegexRule, Rule, ScanContext
+from .encoding import RULES as ENCODING_RULES
+from .exfil import RULES as EXFIL_RULES
+from .injection import RULES as INJECTION_RULES
+from .privileges import RULES as PRIVILEGE_RULES
+
+ALL_RULES: list[Rule] = [*INJECTION_RULES, *EXFIL_RULES, *ENCODING_RULES, *PRIVILEGE_RULES]
+RULES_BY_ID: dict[str, Rule] = {r.id: r for r in ALL_RULES}
+
+assert len(RULES_BY_ID) == len(ALL_RULES), "duplicate rule ids"
+
+__all__ = ["ALL_RULES", "RULES_BY_ID", "FuncRule", "Hit", "RegexRule", "Rule", "ScanContext"]

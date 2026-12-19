@@ -1,0 +1,175 @@
+"""Command line interface: `mcp-lint scan`, `mcp-lint init-config`, `mcp-lint rules`."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+
+from . import __version__
+from .config import TEMPLATE, Config, ConfigError
+from .engine import load_baseline, scan_path
+from .models import Severity
+from .reporters import FORMATS, render
+
+SEVERITIES = [s.value for s in Severity]
+COMMAND_NAMES = ("mcp-lint", "mcp-poison-lint")
+EXIT_OK, EXIT_FINDINGS, EXIT_ERROR = 0, 1, 2
+
+
+def _enable_windows_ansi() -> None:
+    if os.name != "nt":
+        return
+    try:  # pragma: no cover - Windows only
+        import ctypes
+
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.GetStdHandle(-11)
+        mode = ctypes.c_uint32()
+        if kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+            kernel32.SetConsoleMode(handle, mode.value | 0x0004)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _utf8_stdout() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
+        except (AttributeError, ValueError):
+            pass
+
+
+def _prog_name() -> str:
+    """Show the name the user actually typed (both console scripts run the same code)."""
+    invoked = Path(sys.argv[0]).stem.lower() if sys.argv and sys.argv[0] else ""
+    return invoked if invoked in COMMAND_NAMES else "mcp-lint"
+
+
+def version_string() -> str:
+    from .document import yaml_available
+
+    yaml = "available" if yaml_available() else "not installed (pip install 'mcp-poison-lint[yaml]')"
+    return f"mcp-poison-lint {__version__} (Python {sys.version.split()[0]}, PyYAML: {yaml})"
+
+
+def build_parser(prog: str | None = None) -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog=prog or _prog_name(),
+        description="Statically scan MCP server configs, SKILL.md / agent prompts and tool definitions for "
+        "prompt poisoning, tool shadowing, hidden characters and secret exfiltration. Nothing is executed.",
+    )
+    parser.add_argument("--version", action="version", version=version_string())
+    sub = parser.add_subparsers(dest="command", metavar="<command>")
+    sub.required = True
+
+    scan = sub.add_parser("scan", help="scan a file or directory", description="Scan a file or directory.")
+    scan.add_argument("path", nargs="?", type=Path, default=Path("."), help="file or directory to scan (default: .)")
+    scan.add_argument("-f", "--format", choices=FORMATS, default="terminal", help="output format (default: terminal)")
+    scan.add_argument(
+        "--fail-on",
+        choices=SEVERITIES,
+        default=None,
+        help="exit 1 if a finding at or above this severity remains (default: config value or 'high')",
+    )
+    scan.add_argument("-c", "--config", type=Path, help="config file (default: .mcp-lint.toml/.json in the scanned dir)")
+    scan.add_argument("--baseline", type=Path, help="JSON report of known findings to suppress")
+    scan.add_argument("-o", "--output", type=Path, help="write the report to a file instead of stdout")
+    scan.add_argument("--min-severity", choices=SEVERITIES, default=None, help="hide findings below this severity")
+    scan.add_argument("--no-color", action="store_true", help="disable ANSI colours")
+
+    init = sub.add_parser("init-config", help="write a commented .mcp-lint.toml")
+    init.add_argument("--path", type=Path, default=Path(".mcp-lint.toml"), help="where to write (default: ./.mcp-lint.toml)")
+    init.add_argument("--force", action="store_true", help="overwrite an existing file")
+
+    sub.add_parser("rules", help="list all rules")
+    return parser
+
+
+def _cmd_scan(args: argparse.Namespace) -> int:
+    target: Path = args.path
+    if not target.exists():
+        print(f"{_prog_name()}: error: path not found: {target}", file=sys.stderr)
+        return EXIT_ERROR
+    root = target if target.is_dir() else target.parent
+    try:
+        config = Config.load(args.config) if args.config else (Config.discover(root) or Config())
+    except ConfigError as exc:
+        print(f"{_prog_name()}: error: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    if args.min_severity:
+        config.min_severity = Severity.parse(args.min_severity)
+    fail_on = Severity.parse(args.fail_on) if args.fail_on else config.fail_on
+
+    baseline = None
+    if args.baseline:
+        try:
+            baseline = load_baseline(args.baseline)
+        except (OSError, ValueError) as exc:
+            print(f"{_prog_name()}: error: cannot load baseline {args.baseline}: {exc}", file=sys.stderr)
+            return EXIT_ERROR
+
+    report = scan_path(target, config=config, baseline=baseline, fail_on=fail_on)
+
+    color = (
+        args.format == "terminal"
+        and not args.no_color
+        and args.output is None
+        and "NO_COLOR" not in os.environ
+        and sys.stdout.isatty()
+    )
+    if color:
+        _enable_windows_ansi()
+    text = render(report, args.format, color=color)
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(text, encoding="utf-8")
+        status = "PASS" if report.passed else "FAIL"
+        print(
+            f"{_prog_name()}: {len(report.findings)} finding(s), {status} (fail-on: {fail_on.value}) -> {args.output}",
+            file=sys.stderr,
+        )
+    else:
+        sys.stdout.write(text)
+        sys.stdout.flush()
+    return EXIT_OK if report.passed else EXIT_FINDINGS
+
+
+def _cmd_init(args: argparse.Namespace) -> int:
+    path: Path = args.path
+    if path.exists() and not args.force:
+        print(f"{_prog_name()}: error: {path} already exists (use --force to overwrite)", file=sys.stderr)
+        return EXIT_FINDINGS
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(TEMPLATE, encoding="utf-8")
+    print(f"Wrote {path}")
+    return EXIT_OK
+
+
+def _cmd_rules() -> int:
+    from .rules import ALL_RULES
+
+    width = max(len(r.title) for r in ALL_RULES)
+    print(f"{'RULE':<12} {'DEFAULT':<9} {'CATEGORY':<17} {'TITLE':<{width}}")
+    for r in ALL_RULES:
+        default = "signal" if r.signal_only else r.severity.value
+        print(f"{r.id:<12} {default:<9} {r.category:<17} {r.title}")
+    return EXIT_OK
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    _utf8_stdout()
+    args = build_parser().parse_args(argv)
+    if args.command == "scan":
+        return _cmd_scan(args)
+    if args.command == "init-config":
+        return _cmd_init(args)
+    if args.command == "rules":
+        return _cmd_rules()
+    return EXIT_ERROR  # pragma: no cover
+
+
+if __name__ == "__main__":  # pragma: no cover
+    sys.exit(main())

@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.egg
+build/
+dist/
+
+# Environments
+.venv/
+venv/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# mcp-lint outputs produced in CI / locally
+*.sarif
+mcp-lint-report.md
+mcp-lint.md
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
