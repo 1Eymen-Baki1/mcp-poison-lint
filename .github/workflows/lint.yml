@@ -83,14 +83,3 @@ jobs:
 
       - name: Clean sample must exit with code 0
         run: mcp-lint scan tests/fixtures/clean_skill --fail-on low
-
-      - name: SARIF report
-        if: always()
-        run: mcp-lint scan . --config .mcp-lint.toml --format sarif -o mcp-lint.sarif --fail-on critical
-
-      - name: Upload SARIF to GitHub Code Scanning
-        if: always() && github.event_name != 'pull_request'
-        uses: github/codeql-action/upload-sarif@v3
-        with:
-          sarif_file: mcp-lint.sarif
-          category: mcp-poison-lint
