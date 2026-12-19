@@ -86,7 +86,7 @@ jobs:
 
       - name: SARIF report
         if: always()
-        run: mcp-lint scan . --format sarif -o mcp-lint.sarif --fail-on critical
+        run: mcp-lint scan . --config .mcp-lint.toml --format sarif -o mcp-lint.sarif --fail-on critical
 
       - name: Upload SARIF to GitHub Code Scanning
         if: always() && github.event_name != 'pull_request'
