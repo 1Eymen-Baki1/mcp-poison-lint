@@ -4,7 +4,7 @@ __version__ = "0.1.0"
 
 # Single source of truth for the project URL. pyproject.toml and README.md repeat it
 # verbatim (tests/test_packaging.py keeps them in sync); change all three together.
-REPO_URL = "https://github.com/OWNER/mcp-poison-lint"
+REPO_URL = "https://github.com/1Eymen-Baki1/mcp-poison-lint"
 
 __all__ = ["REPO_URL", "__version__", "scan_path"]
 

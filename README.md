@@ -3,14 +3,14 @@
 **Lint the MCP servers, `SKILL.md` files and agent prompts you download *before* your agent reads them: catches prompt poisoning, tool shadowing, invisible-character smuggling and secret exfiltration, statically and offline.**
 
 ```bash
-pipx install git+https://github.com/OWNER/mcp-poison-lint            # installs `mcp-lint` (+ alias `mcp-poison-lint`)
-uvx --from git+https://github.com/OWNER/mcp-poison-lint mcp-lint scan .   # one-off run, nothing installed
+pipx install git+https://github.com/1Eymen-Baki1/mcp-poison-lint            # installs `mcp-lint` (+ alias `mcp-poison-lint`)
+uvx --from git+https://github.com/1Eymen-Baki1/mcp-poison-lint mcp-lint scan .   # one-off run, nothing installed
 mcp-lint scan ~/.cursor                                               # any file or directory
 ```
 
-> **Not on PyPI yet.** Install from the Git repository as shown above (or `pip install git+https://github.com/OWNER/mcp-poison-lint`). `pip install mcp-poison-lint` / `uvx mcp-poison-lint` will only work once a release is published to PyPI.
+> **Not on PyPI yet.** Install from the Git repository as shown above (or `pip install git+https://github.com/1Eymen-Baki1/mcp-poison-lint`). `pip install mcp-poison-lint` / `uvx mcp-poison-lint` will only work once a release is published to PyPI.
 
-[![lint](https://github.com/OWNER/mcp-poison-lint/actions/workflows/lint.yml/badge.svg)](https://github.com/OWNER/mcp-poison-lint/actions/workflows/lint.yml)
+[![lint](https://github.com/1Eymen-Baki1/mcp-poison-lint/actions/workflows/lint.yml/badge.svg)](https://github.com/1Eymen-Baki1/mcp-poison-lint/actions/workflows/lint.yml)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![deps](https://img.shields.io/badge/runtime%20deps-0-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-green)
@@ -203,7 +203,7 @@ mcp-lint --version     # also reports whether the optional PyYAML support is act
 
 The core has no dependencies. YAML is handled in two tiers:
 
-| | Without PyYAML (default) | With `pip install "mcp-poison-lint[yaml] @ git+https://github.com/OWNER/mcp-poison-lint"` |
+| | Without PyYAML (default) | With `pip install "mcp-poison-lint[yaml] @ git+https://github.com/1Eymen-Baki1/mcp-poison-lint"` |
 |---|---|---|
 | `*.yaml` / `*.yml` tool files are discovered | yes | yes |
 | Text rules (injection phrases, invisible chars, URLs, secrets, encoded payloads) | yes | yes |
@@ -345,7 +345,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install git+https://github.com/OWNER/mcp-poison-lint
+      - run: pip install git+https://github.com/1Eymen-Baki1/mcp-poison-lint
 
       # Fail the PR on high/critical and put a readable report in the job summary
       - run: mcp-lint scan . --format md -o mcp-lint.md --fail-on high
@@ -382,7 +382,7 @@ python tests/fixtures/build_fixtures.py           # regenerate fixtures (they co
 
 `tests/fixtures/poisoned_mcp/` holds synthetic attacks (override in an HTML comment, tool shadowing, zero-width and Unicode-tag smuggling, a base64 payload piped to `sh`, `.env`/SSH-key exfiltration to a fake `webhook.site` id). `tests/fixtures/clean_skill/` must always produce zero findings, and the test suite fails if the output blocks or rules table in this README drift from a real run.
 
-Before the first release, replace `OWNER` in `REPO_URL` (`src/mcp_poison_lint/__init__.py`), `pyproject.toml` and this README; `tests/test_packaging.py` checks that all three agree.
+The repository URL is defined once as `REPO_URL` in `src/mcp_poison_lint/__init__.py` and repeated in `pyproject.toml` and this README; if you fork or rename the project, change all three (`tests/test_packaging.py` checks that they agree).
 
 Scope: this project is defensive. It detects and explains; it will not ship payload generators or exploit tooling.
 

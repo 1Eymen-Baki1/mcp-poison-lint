@@ -48,8 +48,8 @@ mcp-lint = "mcp_poison_lint.cli:main"
 mcp-poison-lint = "mcp_poison_lint.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/OWNER/mcp-poison-lint"
-Issues = "https://github.com/OWNER/mcp-poison-lint/issues"
+Homepage = "https://github.com/1Eymen-Baki1/mcp-poison-lint"
+Issues = "https://github.com/1Eymen-Baki1/mcp-poison-lint/issues"
 
 [tool.setuptools.dynamic]
 version = { attr = "mcp_poison_lint.__version__" }
