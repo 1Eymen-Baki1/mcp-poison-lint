@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 
 from ..models import ScanReport, Severity
+from ..rules.base import visible
 
 _ICON = {
     Severity.CRITICAL: "\U0001f534",  # red circle
@@ -16,11 +17,11 @@ _ICON = {
 
 def _code(text: str) -> str:
     """Inline code that is safe inside tables (no backtick or pipe breakage)."""
-    return "<code>" + html.escape(text, quote=False).replace("|", "&#124;") + "</code>"
+    return "<code>" + html.escape(visible(text), quote=False).replace("|", "&#124;") + "</code>"
 
 
 def _cell(text: str) -> str:
-    return html.escape(text, quote=False).replace("|", "&#124;")
+    return html.escape(visible(text), quote=False).replace("|", "&#124;")
 
 
 def render(report: ScanReport) -> str:

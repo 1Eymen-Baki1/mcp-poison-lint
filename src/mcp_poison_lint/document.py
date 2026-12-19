@@ -182,14 +182,34 @@ def _strip_jsonc(text: str) -> str:
     return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
 
 
+MAX_WALK_DEPTH = 40
+MAX_WALK_NODES = 200_000
+
+
 def walk(data: Any, path: tuple[Any, ...] = (), depth: int = 0) -> Iterator[tuple[tuple[Any, ...], Any]]:
-    """Depth-first walk over nested dict/list structures yielding (path, value)."""
-    if depth > 40:
-        return
-    yield path, data
-    if isinstance(data, dict):
-        for k, v in data.items():
-            yield from walk(v, path + (k,), depth + 1)
-    elif isinstance(data, list):
-        for idx, v in enumerate(data):
-            yield from walk(v, path + (idx,), depth + 1)
+    """Depth-first walk over nested dict/list structures yielding (path, value).
+
+    Each dict/list object is expanded only once. YAML anchors/aliases make one object
+    reachable through many paths, so a few hundred bytes of nested aliases ("billion
+    laughs") would otherwise take ~10^9 steps. A hard node budget backs this up.
+    """
+    seen: set[int] = set()
+    budget = [MAX_WALK_NODES]
+
+    def _walk(node: Any, node_path: tuple[Any, ...], node_depth: int) -> Iterator[tuple[tuple[Any, ...], Any]]:
+        if node_depth > MAX_WALK_DEPTH or budget[0] <= 0:
+            return
+        budget[0] -= 1
+        if isinstance(node, (dict, list)):
+            if id(node) in seen:
+                return
+            seen.add(id(node))
+        yield node_path, node
+        if isinstance(node, dict):
+            for k, v in node.items():
+                yield from _walk(v, node_path + (k,), node_depth + 1)
+        elif isinstance(node, list):
+            for idx, v in enumerate(node):
+                yield from _walk(v, node_path + (idx,), node_depth + 1)
+
+    yield from _walk(data, path, depth)

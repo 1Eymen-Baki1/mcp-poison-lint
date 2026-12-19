@@ -58,7 +58,7 @@ jobs:
 
       - name: Scan this repository (fails the build on high/critical)
         # .mcp-lint.toml excludes tests/fixtures/ and examples/, which are poisoned on purpose
-        run: mcp-lint scan . --fail-on high
+        run: mcp-lint scan . --config .mcp-lint.toml --fail-on high
 
       # The self-scan above excludes the poisoned samples, so prove separately that they are
       # caught. Exit code must be exactly 1 (findings), not 0 (missed) or 2 (usage error).

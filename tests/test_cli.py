@@ -289,7 +289,7 @@ paths = ["mcp.json"]
 reason = "test"
 """,
     )
-    code, report = scan_json(work)
+    code, report = scan_json(work, "--config", str(work / ".mcp-lint.toml"))
     ids = {f["rule_id"] for f in report["findings"]}
     assert "SKILL.md" not in report["files"]
     assert not any(i.startswith("MPL-ENC-") for i in ids)
@@ -300,19 +300,44 @@ reason = "test"
 
 
 def test_cli_fail_on_overrides_config(run, tmp_path):
-    write(tmp_path / ".mcp-lint.toml", 'fail_on = "low"\n')
+    cfg = write(tmp_path / ".mcp-lint.toml", 'fail_on = "low"\n')
     write(tmp_path / "mcp.json", json.dumps({"mcpServers": {"x": {"command": "npx", "args": ["-y", "pkg"]}}}))
-    assert run("scan", tmp_path)[0] == 1
-    assert run("scan", tmp_path, "--fail-on", "high")[0] == 0
+    assert run("scan", tmp_path, "--config", cfg)[0] == 1
+    assert run("scan", tmp_path, "--config", cfg, "--fail-on", "high")[0] == 0
 
 
 def test_invalid_config_is_reported(run, tmp_path):
-    write(tmp_path / ".mcp-lint.toml", 'fail_on = "severe"\n')
-    code, _, err = run("scan", tmp_path)
+    cfg = write(tmp_path / ".mcp-lint.toml", 'fail_on = "severe"\n')
+    code, _, err = run("scan", tmp_path, "--config", cfg)
     assert code == 2 and "invalid severity" in err
-    write(tmp_path / ".mcp-lint.toml", "typo_key = 1\n")
-    code, _, err = run("scan", tmp_path)
+    write(cfg, "typo_key = 1\n")
+    code, _, err = run("scan", tmp_path, "--config", cfg)
     assert code == 2 and "unknown key" in err
+
+
+def test_config_inside_scanned_tree_is_never_applied(scan_json, run, tmp_path):
+    """A poisoned package must not be able to switch the scanner off with its own config."""
+    import shutil
+
+    work = tmp_path / "pkg"
+    shutil.copytree(POISONED, work)
+    _, clean = scan_json(work)
+    write(work / ".mcp-lint.toml", 'exclude = ["**"]\ndisable = ["*"]\nfail_on = "critical"\nmax_file_size = 1\n')
+    code, report = scan_json(work)
+    assert code == 1
+    assert report["fail_on"] == "high"
+    assert {f["fingerprint"] for f in report["findings"]} == {f["fingerprint"] for f in clean["findings"]}
+    assert report["skipped"][0].startswith(".mcp-lint.toml: config in the scanned directory was not applied")
+    # also when a single file inside that directory is the target
+    code, report = scan_json(work / "SKILL.md")
+    assert code == 1 and report["findings"]
+    # the notice is visible in the human-readable report too
+    _, out, _ = run("scan", work, "--no-color")
+    assert "skipped: .mcp-lint.toml: config in the scanned directory was not applied" in out
+    # an explicit --config is the only way to opt in
+    code, report = scan_json(work, "--config", str(work / ".mcp-lint.toml"))
+    assert code == 0 and report["files"] == []
+    assert not any("was not applied" in s for s in report["skipped"])
 
 
 def test_json_config_and_allowlisted_domain(scan_json, tmp_path):

@@ -300,7 +300,7 @@ Treat a clean result as "nothing obviously poisoned", not "safe".
 
 ## Configuration
 
-`mcp-lint init-config` writes a commented `.mcp-lint.toml`. It is picked up automatically from the scanned directory; use `--config` for another location (TOML or JSON).
+`mcp-lint init-config` writes a commented `.mcp-lint.toml`. Pass it with `--config` (TOML or JSON). A config is **never** loaded automatically from the scanned directory: that directory is untrusted, and a poisoned package could otherwise ship `exclude = ["**"]` and pass. If one is found there it is ignored and listed under skipped files. In your own repository, run `mcp-lint scan . --config .mcp-lint.toml`.
 
 ```toml
 fail_on = "high"            # exit 1 at or above this severity
@@ -331,7 +331,7 @@ mcp-lint scan . --baseline .mcp-lint-baseline.json          # fail only on new o
 
 Fingerprints ignore line numbers, so edits elsewhere in a file do not resurrect baselined findings.
 
-`--baseline` and the config file stack, in this order: `exclude` decides which files are read, then `min_severity`, `disable` and `[[ignore]]` drop findings (counted as `suppressed`), and only the remaining findings are compared with the baseline (counted as `baselined`). `--fail-on` is evaluated last, on what is left; a `--fail-on` flag beats `fail_on` in the config. An explicit `--config FILE` replaces the `.mcp-lint.toml` that would otherwise be auto-loaded from the scanned directory; the two are never merged.
+`--baseline` and the config file stack, in this order: `exclude` decides which files are read, then `min_severity`, `disable` and `[[ignore]]` drop findings (counted as `suppressed`), and only the remaining findings are compared with the baseline (counted as `baselined`). `--fail-on` is evaluated last, on what is left; a `--fail-on` flag beats `fail_on` in the config. Only the file passed with `--config` is used; a `.mcp-lint.toml` inside the scanned directory is never applied or merged.
 
 ## GitHub Actions
 

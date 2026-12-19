@@ -127,16 +127,19 @@ class Rule:
         title: str | None = None,
         notes: Iterable[str] | None = None,
     ) -> Hit:
+        # Evidence may embed raw values from the scanned file (server names, argv, URLs).
+        # visible() is idempotent, so already-safe snippets are unchanged; control characters
+        # such as ESC can never reach a terminal or report through a finding.
         return Hit(
             rule=self,
             line=line,
             column=column,
-            evidence=evidence if evidence is not None else snippet(doc.line_text(line), column),
+            evidence=visible(evidence) if evidence is not None else snippet(doc.line_text(line), column),
             severity=severity or self.severity,
             confidence=confidence or self.confidence,
             tags=frozenset(tags) if tags is not None else self.tags,
-            title=title or self.title,
-            notes=list(notes or ()),
+            title=visible(title or self.title),
+            notes=[visible(n) for n in notes or ()],
         )
 
 

@@ -199,13 +199,13 @@ class Config:
             raise ConfigError(f"invalid config {path}: {exc}") from None
         return cls.from_mapping(data, source=path)
 
-    @classmethod
-    def discover(cls, root: Path) -> Config | None:
-        """Load the first config file found directly in ``root``."""
+    @staticmethod
+    def find(root: Path) -> Path | None:
+        """Path of the first config file directly in ``root`` (not loaded: it may be untrusted)."""
         for name in CONFIG_FILENAMES:
             candidate = root / name
             if candidate.is_file():
-                return cls.load(candidate)
+                return candidate
         return None
 
 

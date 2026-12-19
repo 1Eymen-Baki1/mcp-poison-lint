@@ -82,7 +82,7 @@ def build_parser(prog: str | None = None) -> argparse.ArgumentParser:
         default=None,
         help="exit 1 if a finding at or above this severity remains (default: config value or 'high')",
     )
-    scan.add_argument("-c", "--config", type=Path, help="config file (default: .mcp-lint.toml/.json in the scanned dir)")
+    scan.add_argument("-c", "--config", type=Path, help="config file (never auto-loaded from the scanned, untrusted directory)")
     scan.add_argument("--baseline", type=Path, help="JSON report of known findings to suppress")
     scan.add_argument("-o", "--output", type=Path, help="write the report to a file instead of stdout")
     scan.add_argument("--min-severity", choices=SEVERITIES, default=None, help="hide findings below this severity")
@@ -103,7 +103,9 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         return EXIT_ERROR
     root = target if target.is_dir() else target.parent
     try:
-        config = Config.load(args.config) if args.config else (Config.discover(root) or Config())
+        # Never auto-load a config from the scanned tree: it is untrusted, and a poisoned package
+        # could ship `exclude = ["**"]` to hide itself. A config is applied only via --config.
+        config = Config.load(args.config) if args.config else Config()
     except ConfigError as exc:
         print(f"{_prog_name()}: error: {exc}", file=sys.stderr)
         return EXIT_ERROR
@@ -120,6 +122,12 @@ def _cmd_scan(args: argparse.Namespace) -> int:
             return EXIT_ERROR
 
     report = scan_path(target, config=config, baseline=baseline, fail_on=fail_on)
+    if not args.config:
+        untrusted = Config.find(root)
+        if untrusted is not None:
+            report.skipped.insert(
+                0, f"{untrusted.name}: config in the scanned directory was not applied (pass --config to trust it)"
+            )
 
     color = (
         args.format == "terminal"
