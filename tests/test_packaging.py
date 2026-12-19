@@ -61,13 +61,42 @@ def test_pyyaml_extra_is_documented():
     assert "pipx inject mcp-poison-lint pyyaml" in README
 
 
-@pytest.mark.parametrize("name", ["mcp-lint", "mcp-poison-lint"])
-def test_prog_name_follows_invoked_command(monkeypatch, name):
-    for argv0 in (f"/usr/bin/{name}", rf"C:\venv\Scripts\{name}.exe"):
-        monkeypatch.setattr(sys, "argv", [argv0])
-        assert cli.build_parser().prog == name
-    monkeypatch.setattr(sys, "argv", ["/usr/bin/pytest"])
+@pytest.mark.parametrize(
+    ("argv0", "expected"),
+    [
+        ("/usr/bin/mcp-lint", "mcp-lint"),
+        ("/usr/bin/mcp-poison-lint", "mcp-poison-lint"),
+        ("/home/u/.local/bin/mcp-poison-lint", "mcp-poison-lint"),
+        (r"C:\venv\Scripts\mcp-lint.exe", "mcp-lint"),
+        (r"C:\venv\Scripts\mcp-poison-lint.exe", "mcp-poison-lint"),
+        (r"C:\venv\Scripts\MCP-POISON-LINT.EXE", "mcp-poison-lint"),
+        (r"C:\venv\Scripts\mcp-poison-lint", "mcp-poison-lint"),
+        (r"C:\venv\Scripts\mcp-poison-lint-script.py", "mcp-poison-lint"),
+        ("C:/venv/Scripts/mcp-poison-lint.exe", "mcp-poison-lint"),
+        # python -m mcp_poison_lint: argv[0] is the package's __main__.py
+        ("/usr/lib/python3/site-packages/mcp_poison_lint/__main__.py", "mcp-lint"),
+        (r"C:\venv\Lib\site-packages\mcp_poison_lint\__main__.py", "mcp-lint"),
+        ("-m", "mcp-lint"),
+        ("/usr/bin/pytest", "mcp-lint"),
+        ("", "mcp-lint"),
+    ],
+)
+def test_prog_name_follows_invoked_command(monkeypatch, argv0, expected):
+    monkeypatch.setattr(sys, "argv", [argv0])
+    assert cli.build_parser().prog == expected
+
+
+def test_prog_name_with_empty_argv(monkeypatch):
+    monkeypatch.setattr(sys, "argv", [])
     assert cli.build_parser().prog == "mcp-lint"
+
+
+def test_python_dash_m_runs_and_uses_default_prog():
+    proc = subprocess.run(
+        [sys.executable, "-m", "mcp_poison_lint", "--help"], capture_output=True, text=True, check=False
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.startswith("usage: mcp-lint ")
 
 
 def test_version_reports_yaml_status(run, monkeypatch):

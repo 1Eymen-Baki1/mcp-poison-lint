@@ -6,7 +6,7 @@ import argparse
 import os
 import sys
 from collections.abc import Sequence
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from . import __version__
 from .config import TEMPLATE, Config, ConfigError
@@ -43,8 +43,16 @@ def _utf8_stdout() -> None:
 
 
 def _prog_name() -> str:
-    """Show the name the user actually typed (both console scripts run the same code)."""
-    invoked = Path(sys.argv[0]).stem.lower() if sys.argv and sys.argv[0] else ""
+    """Show the name the user actually typed (both console scripts run the same code).
+
+    PureWindowsPath splits on both "/" and "\\", so a Windows launcher path is parsed the
+    same way on every OS (plain Path on POSIX treats "C:\\...\\mcp-lint.exe" as one name).
+    Anything else (``python -m mcp_poison_lint`` -> ``__main__.py``) falls back to mcp-lint.
+    """
+    argv0 = sys.argv[0] if sys.argv and sys.argv[0] else ""
+    invoked = PureWindowsPath(argv0).name.lower()
+    for suffix in (".exe", "-script.pyw", "-script.py"):
+        invoked = invoked.removesuffix(suffix)
     return invoked if invoked in COMMAND_NAMES else "mcp-lint"
 
 
