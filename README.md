@@ -1,3 +1,6 @@
+<p align="center">
+  <img src="assets/demo.gif" alt="mcp-poison-lint shield scan animation" width="420" />
+</p>
 # mcp-poison-lint
 
 **Lint the MCP servers, `SKILL.md` files and agent prompts you download *before* your agent reads them: catches prompt poisoning, tool shadowing, invisible-character smuggling and secret exfiltration, statically and offline.**
