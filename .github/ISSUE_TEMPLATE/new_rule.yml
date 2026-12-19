@@ -1,0 +1,49 @@
+name: New rule
+description: Propose a detection for a poisoning technique mcp-lint does not catch yet.
+title: "New rule: <short name of the technique>"
+labels: ["new rule"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This project is defensive: it detects and explains, it does not ship exploit tooling.
+        Please describe the technique with a **synthetic, inert** sample (fake hosts such as
+        `collector.example`, no working payloads, no real secrets).
+  - type: textarea
+    id: technique
+    attributes:
+      label: Technique
+      description: What the attacker hides, where (MCP config, SKILL.md, agent prompt, tool definition), and what the agent is tricked into doing.
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Synthetic sample that should be flagged
+      description: Include the file name; escape invisible characters (e.g. `\u200b`) so they survive the issue form.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: benign
+    attributes:
+      label: Similar benign text that must NOT be flagged
+      description: The rule should stay low-noise. What legitimate content looks close to this?
+      render: text
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Suggested severity
+      options:
+        - low
+        - medium
+        - high
+        - critical
+        - signal only (escalates in combination)
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: References
+      description: Write-ups, advisories or papers describing the technique.

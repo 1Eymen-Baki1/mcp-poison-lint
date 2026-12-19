@@ -1,0 +1,56 @@
+name: False positive
+description: mcp-lint reported a finding on a file that is not malicious.
+title: "False positive: <RULE-ID> on <kind of file>"
+labels: ["false positive"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting noise. Please **remove secrets, tokens, private URLs and internal hostnames**
+        from everything you paste below; a minimal synthetic file that reproduces the finding is ideal.
+  - type: input
+    id: rule
+    attributes:
+      label: Rule ID
+      description: From the report, e.g. `MPL-INJ-007`.
+      placeholder: MPL-XXX-000
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `mcp-lint --version`.
+    validations:
+      required: true
+  - type: textarea
+    id: input
+    attributes:
+      label: Minimal input that triggers it
+      description: The smallest file (or excerpt) that still produces the finding. Mention the file name, since discovery depends on it.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Report output
+      description: Run `mcp-lint scan <path> --format md` and paste the finding.
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is this benign?
+      description: What the text is actually for, and what you expected (no finding, lower severity, lower confidence).
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I removed secrets and private data from the snippets above.
+          required: true
+        - label: "`allowlist.domains` or `[[ignore]]` in a config passed with `--config` does not fit this case (or I explain why above)."

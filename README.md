@@ -1,4 +1,8 @@
 <p align="center">
+  <img src="https://raw.githubusercontent.com/1Eymen-Baki1/mcp-poison-lint/main/assets/logo.png" alt="mcp-poison-lint logo" width="140" />
+</p>
+
+<p align="center">
   <img src="assets/demo.gif" alt="mcp-poison-lint shield scan animation" width="420" />
 </p>
 
@@ -13,6 +17,8 @@ mcp-lint scan ~/.cursor                                               # any file
 ```
 
 > **Not on PyPI yet.** Install from the Git repository as shown above (or `pip install git+https://github.com/1Eymen-Baki1/mcp-poison-lint`). `pip install mcp-poison-lint` / `uvx mcp-poison-lint` will only work once a release is published to PyPI.
+
+> **Breaking change (0.1.0):** `.mcp-lint.toml` is no longer loaded automatically from the scanned directory, because that directory is untrusted. Pass your config explicitly: `mcp-lint scan . --config .mcp-lint.toml`. See [Configuration](#configuration) and [CHANGELOG.md](CHANGELOG.md).
 
 [![lint](https://github.com/1Eymen-Baki1/mcp-poison-lint/actions/workflows/lint.yml/badge.svg)](https://github.com/1Eymen-Baki1/mcp-poison-lint/actions/workflows/lint.yml)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)

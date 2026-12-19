@@ -1,0 +1,48 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - Unreleased
+
+First public release.
+
+### Breaking changes
+
+- **`.mcp-lint.toml` / `.mcp-lint.json` is no longer loaded automatically from the scanned directory.**
+  That directory is the untrusted input. Pass your config explicitly:
+
+  ```bash
+  mcp-lint scan . --config .mcp-lint.toml
+  ```
+
+  A config found in the scanned directory without `--config` is ignored and listed under skipped files
+  (`config in the scanned directory was not applied (pass --config to trust it)`).
+
+### Security
+
+- **Config bypass.** A poisoned package could ship its own `.mcp-lint.toml` (`exclude = ["**"]`,
+  `disable = ["*"]`, a wider `allowlist`, a higher `fail_on` or `max_file_size = 1`) and turn a failing
+  scan into `PASS`. Fixed by the breaking change above.
+- **Terminal escape injection.** MCP server names, `argv` values, URLs and file paths from the scanned
+  tree were printed raw, so ANSI/OSC sequences could erase findings from the terminal (`ESC[1A`,
+  `ESC[2K`) or write to the clipboard (OSC 52). Control characters in evidence, titles, notes, paths,
+  skipped entries and errors are now shown as `<U+001B>` in the terminal and Markdown reports.
+- **YAML alias DoS.** With PyYAML installed, a ~600-byte `tools.yaml` with nested anchors/aliases
+  expanded to ~10^9 nodes and hung the scan. The structure walker now expands each object once and
+  has a hard node budget.
+
+### Fixed
+
+- The program name in help and error messages now follows the invoked command
+  (`mcp-lint` or `mcp-poison-lint`) on every OS, including Windows `.exe` launcher paths.
+
+### Added
+
+- Static scanning of MCP configs, `SKILL.md` files, agent prompts and tool definitions, offline and
+  with zero runtime dependencies.
+- `terminal`, `json`, `md` and `sarif` output, `--fail-on` exit codes, baselines and config files.
+- Optional PyYAML extra (`mcp-poison-lint[yaml]`) for structure-aware YAML checks.
+
+[0.1.0]: https://github.com/1Eymen-Baki1/mcp-poison-lint/releases/tag/v0.1.0
