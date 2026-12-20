@@ -41,11 +41,12 @@ def test_sarif_information_uri_uses_repo_url(run):
     assert json.loads(out)["runs"][0]["tool"]["driver"]["informationUri"] == REPO_URL
 
 
-def test_readme_does_not_promise_a_pypi_release():
-    assert "Not on PyPI yet" in README
-    for line in README.splitlines():
-        if re.search(r"\bpip(x)? install mcp-poison-lint\b|\buvx mcp-poison-lint\b", line):
-            assert "only work once" in line or "Not on PyPI" in line, line
+def test_readme_installs_from_pypi():
+    """The package is on PyPI since 0.2.0; the quick start must use it, not a Git URL."""
+    assert "Not on PyPI yet" not in README
+    assert "pipx install mcp-poison-lint " in README
+    assert "uvx mcp-poison-lint scan ." in README
+    assert "https://pypi.org/project/mcp-poison-lint/" in README
 
 
 def test_console_scripts_and_extras():
@@ -57,7 +58,7 @@ def test_console_scripts_and_extras():
 
 def test_pyyaml_extra_is_documented():
     assert "### Optional YAML support (PyYAML)" in README
-    assert '"mcp-poison-lint[yaml] @ git+' + REPO_URL + '"' in README
+    assert 'pip install "mcp-poison-lint[yaml]"' in README
     assert "pipx inject mcp-poison-lint pyyaml" in README
 
 

@@ -11,16 +11,17 @@
 **Lint the MCP servers, `SKILL.md` files and agent prompts you download *before* your agent reads them: catches prompt poisoning, tool shadowing, invisible-character smuggling and secret exfiltration, statically and offline.**
 
 ```bash
-pipx install git+https://github.com/1Eymen-Baki1/mcp-poison-lint            # installs `mcp-lint` (+ alias `mcp-poison-lint`)
-uvx --from git+https://github.com/1Eymen-Baki1/mcp-poison-lint mcp-lint scan .   # one-off run, nothing installed
-mcp-lint scan ~/.cursor                                               # any file or directory
+pipx install mcp-poison-lint          # installs `mcp-lint` (+ alias `mcp-poison-lint`)
+uvx mcp-poison-lint scan .            # one-off run, nothing installed
+mcp-lint scan ~/.cursor               # any file or directory
 ```
 
-> **Not on PyPI yet.** Install from the Git repository as shown above (or `pip install git+https://github.com/1Eymen-Baki1/mcp-poison-lint`). `pip install mcp-poison-lint` / `uvx mcp-poison-lint` will only work once a release is published to PyPI.
+> **Development version:** `pipx install git+https://github.com/1Eymen-Baki1/mcp-poison-lint` installs the latest `main` instead of the PyPI release.
 
 > **Breaking change (0.2.0):** `.mcp-lint.toml` is no longer loaded automatically from the scanned directory, because that directory is untrusted. Pass your config explicitly: `mcp-lint scan . --config .mcp-lint.toml`. See [Configuration](#configuration) and [CHANGELOG.md](CHANGELOG.md).
 
 [![lint](https://github.com/1Eymen-Baki1/mcp-poison-lint/actions/workflows/lint.yml/badge.svg)](https://github.com/1Eymen-Baki1/mcp-poison-lint/actions/workflows/lint.yml)
+[![PyPI](https://img.shields.io/pypi/v/mcp-poison-lint)](https://pypi.org/project/mcp-poison-lint/)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![deps](https://img.shields.io/badge/runtime%20deps-0-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-green)
@@ -213,7 +214,7 @@ mcp-lint --version     # also reports whether the optional PyYAML support is act
 
 The core has no dependencies. YAML is handled in two tiers:
 
-| | Without PyYAML (default) | With `pip install "mcp-poison-lint[yaml] @ git+https://github.com/1Eymen-Baki1/mcp-poison-lint"` |
+| | Without PyYAML (default) | With `pip install "mcp-poison-lint[yaml]"` |
 |---|---|---|
 | `*.yaml` / `*.yml` tool files are discovered | yes | yes |
 | Text rules (injection phrases, invisible chars, URLs, secrets, encoded payloads) | yes | yes |
@@ -355,7 +356,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install git+https://github.com/1Eymen-Baki1/mcp-poison-lint
+      - run: pip install mcp-poison-lint
 
       # Fail the PR on high/critical and put a readable report in the job summary
       - run: mcp-lint scan . --format md -o mcp-lint.md --fail-on high
