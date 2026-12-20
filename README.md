@@ -1,3 +1,6 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/1Eymen-Baki1/mcp-poison-lint/main/assets/demo.gif" alt="mcp-poison-lint shield scan animation" width="420" />
+</p>
 
 # mcp-poison-lint
 
