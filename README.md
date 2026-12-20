@@ -18,7 +18,7 @@ mcp-lint scan ~/.cursor                                               # any file
 
 > **Not on PyPI yet.** Install from the Git repository as shown above (or `pip install git+https://github.com/1Eymen-Baki1/mcp-poison-lint`). `pip install mcp-poison-lint` / `uvx mcp-poison-lint` will only work once a release is published to PyPI.
 
-> **Breaking change (0.1.0):** `.mcp-lint.toml` is no longer loaded automatically from the scanned directory, because that directory is untrusted. Pass your config explicitly: `mcp-lint scan . --config .mcp-lint.toml`. See [Configuration](#configuration) and [CHANGELOG.md](CHANGELOG.md).
+> **Breaking change (0.2.0):** `.mcp-lint.toml` is no longer loaded automatically from the scanned directory, because that directory is untrusted. Pass your config explicitly: `mcp-lint scan . --config .mcp-lint.toml`. See [Configuration](#configuration) and [CHANGELOG.md](CHANGELOG.md).
 
 [![lint](https://github.com/1Eymen-Baki1/mcp-poison-lint/actions/workflows/lint.yml/badge.svg)](https://github.com/1Eymen-Baki1/mcp-poison-lint/actions/workflows/lint.yml)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
@@ -54,7 +54,7 @@ $ mcp-lint scan examples/poisoned_tool
 
 <!-- example-terminal:start -->
 ```text
-mcp-poison-lint 0.1.0  target: examples/poisoned_tool
+mcp-poison-lint 0.2.0  target: examples/poisoned_tool
 Scanned 1 file(s) | 6 finding(s) | 0 suppressed | 0 baselined
 
   SEVERITY  CONF    RULE         LOCATION      TITLE
@@ -191,7 +191,7 @@ Scanned **1** file(s) · **6** finding(s) · 🔴 critical: 4 · 🟠 high: 2 ·
 
 </details>
 
-<sub>mcp-poison-lint 0.1.0 · static analysis only, nothing was executed</sub>
+<sub>mcp-poison-lint 0.2.0 · static analysis only, nothing was executed</sub>
 ```
 <!-- example-md:end -->
 

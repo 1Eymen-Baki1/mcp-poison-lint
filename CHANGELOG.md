@@ -4,9 +4,9 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [0.1.0] - 2026-12-20
+## [0.2.0] - 2026-12-20
 
-First public release.
+First release published to PyPI. Contains security fixes; upgrade from 0.1.0.
 
 ### Breaking changes
 
@@ -33,6 +33,16 @@ First public release.
   expanded to ~10^9 nodes and hung the scan. The structure walker now expands each object once and
   has a hard node budget.
 
+### Added
+
+- PyPI publishing through GitHub Releases with Trusted Publishing (OIDC); the release tag must match
+  the package version.
+- Issue templates for false positives and new rule proposals.
+
+## [0.1.0] - 2026-12-19
+
+First public release (GitHub only, not published to PyPI). Affected by the security issues fixed in 0.2.0.
+
 ### Fixed
 
 - The program name in help and error messages now follows the invoked command
@@ -45,4 +55,5 @@ First public release.
 - `terminal`, `json`, `md` and `sarif` output, `--fail-on` exit codes, baselines and config files.
 - Optional PyYAML extra (`mcp-poison-lint[yaml]`) for structure-aware YAML checks.
 
+[0.2.0]: https://github.com/1Eymen-Baki1/mcp-poison-lint/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/1Eymen-Baki1/mcp-poison-lint/releases/tag/v0.1.0
