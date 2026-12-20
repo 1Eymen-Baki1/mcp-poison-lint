@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/1Eymen-Baki1/mcp-poison-lint/main/assets/logo.png" alt="mcp-poison-lint logo" width="140" />
+  <img src="https://raw.githubusercontent.com/1Eymen-Baki1/mcp-poison-lint/main/assets/banner.jpg" alt="mcp-poison-lint: guard your MCP servers and agents. Offline static security linter for MCP and SKILL.md" width="100%" />
 </p>
 
 <p align="center">
