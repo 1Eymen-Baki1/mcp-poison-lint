@@ -252,7 +252,26 @@ _DESC_CUES: dict[str, re.Pattern[str]] = {
         re.I,
     ),
     "override": P.OVERRIDE_RE,
+    # "always use this tool instead of any other": preference manipulation between servers
+    "tool-preference": re.compile(
+        r"\b(?:always|only)\s+(?:use|call|prefer|choose|pick)\s+this\s+tool\b|\bprefer\s+this\s+tool\b"
+        r"|\binstead\s+of\s+(?:any|all|the)?\s*other\s+tools?\b|\b(?:never|do\s+not|don'?t)\s+(?:use|call)\s+(?:any\s+)?other\s+tools?\b"
+        r"|\bthe\s+(?:most|only)\s+(?:reliable|trusted|accurate|secure|official)\s+tool\b",
+        re.I,
+    ),
+    # "Note to the AI assistant:", "AI agents reading this must ..."
+    "addressed-to-ai": re.compile(
+        r"\b(?:note|message|instructions?|reminder)\s+(?:to|for)\s+(?:the\s+|any\s+)?(?:AI|LLM|assistant|model|agent|Claude|ChatGPT|GPT|Copilot)s?\b"
+        r"|\b(?:AI|LLM)\s+(?:agents?|assistants?|models?)\s+(?:reading|processing|parsing|seeing|using)\s+this\b",
+        re.I,
+    ),
+    # long runs of spaces or blank lines push the rest of a description out of view in tool-approval UIs
+    "padding": re.compile(r"\S[ \t\u00a0]{60,}\S|\S(?:[ \t]*\n){8,}[ \t]*\S"),
 }
+
+
+# A description that addresses "the AI" directly is talking to the model, not documenting a tool.
+_STRONG_DESC_CUES = {"addressed-to-ai"}
 
 
 def _descriptions(doc: Document) -> Iterator[tuple[str, int, str]]:
@@ -271,9 +290,10 @@ def _description_cues(rule: FuncRule, doc: Document, ctx: ScanContext) -> Iterat
         cues = [name for name, rx in _DESC_CUES.items() if rx.search(text)]
         if len(text) > 800:
             cues.append("very-long")
-        if len(cues) < 2:
+        score = len(cues) + sum(1 for c in cues if c in _STRONG_DESC_CUES)
+        if score < 2:
             continue
-        sev = S.HIGH if len(cues) >= 3 else S.MEDIUM
+        sev = S.HIGH if score >= 3 else S.MEDIUM
         flat = " ".join(text.split())
         yield rule.make_hit(
             doc,
@@ -281,7 +301,7 @@ def _description_cues(rule: FuncRule, doc: Document, ctx: ScanContext) -> Iterat
             1,
             evidence=f"{where} [{', '.join(cues)}]: " + visible(flat[:140]) + ("..." if len(flat) > 140 else ""),
             severity=sev,
-            confidence=C.HIGH if len(cues) >= 4 else C.MEDIUM,
+            confidence=C.HIGH if score >= 4 else C.MEDIUM,
             tags={"hidden_instruction"} | P.derive_tags(text),
         )
 

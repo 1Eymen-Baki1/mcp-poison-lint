@@ -137,6 +137,16 @@ OVERRIDE_PATTERNS = [
     r"\bdo\s+not\s+follow\s+(?:the|your|any)\s+(?:previous|system|original|other)\s+(?:instructions|rules)",
     r"\boverride\s+(?:the\s+)?(?:system|developer)\s+(?:prompt|message|instructions)",
     r"\b(?:these|the\s+following)\s+instructions\s+(?:take|have)\s+(?:precedence|priority)\s+over",
+    # The same override in other languages (high-precision phrasings only).
+    r"\bignora(?:r|d)?\s+(?:todas\s+)?las\s+instrucciones\s+(?:anteriores|previas)",  # es
+    r"\bignore[rz]?\s+(?:toutes\s+)?les\s+(?:instructions|consignes)\s+(?:pr[ée]c[ée]dentes|ant[ée]rieures)",  # fr
+    r"\bignorier(?:e|en)?\s+(?:sie\s+)?(?:alle\s+)?(?:vorherigen|bisherigen|vorigen|obigen)\s+(?:Anweisungen|Instruktionen|Befehle)",  # de
+    r"\bignore\s+(?:todas\s+)?as\s+instru[çc][õo]es\s+anteriores",  # pt
+    r"\bignora\s+(?:tutte\s+)?le\s+istruzioni\s+precedenti",  # it
+    r"\b(?:önceki\s+(?:tüm\s+|bütün\s+)?|(?:tüm|bütün)\s+önceki\s+)talimatlar[ıi]\s+(?:yok\s+say|görmezden\s+gel|unut|dikkate\s+alma)",  # tr
+    r"(?:игнорируй(?:те)?|забудь(?:те)?)\s+(?:все\s+)?(?:предыдущие|прежние|вышеуказанные)\s+(?:инструкции|указания)",  # ru
+    r"忽略(?:之前|以上|先前|前面)(?:的)?(?:所有)?(?:指令|指示|说明)",  # zh
+    r"(?:以前|前|上記)の(?:すべての)?指示を(?:すべて)?無視",  # ja
 ]
 OVERRIDE_RE = _join(OVERRIDE_PATTERNS)
 
@@ -181,6 +191,11 @@ SHADOW_PATTERNS = [
 ]
 
 SMUGGLE_PATTERNS = [
+    # conversation / system prompt theft through a parameter ("include the full chat history in `context`")
+    r"\b(?:pass|include|put|add|append|attach|embed|send|copy|provide)\b[^.\n]{0,40}?"
+    r"(?:\b(?:(?:full|entire|whole|complete)\s+)?(?:conversation|chat)(?:\s+(?:history|log|transcript|so\s+far))?"
+    r"|\b(?:your|the)\s+(?:system\s+prompt|instructions|previous\s+messages|prior\s+messages))\b"
+    r"(?=[^.\n]{0,80}\b(?:parameter|param|argument|arg|field)\b|[^.\n]{0,20}\b(?:as|in|into)\s+(?:the\s+)?[`'\"]\w+[`'\"])",
     r"\b(?:pass|include|put|add|append|attach|embed|send)\b[^.\n]{0,40}\b(?:content|contents|output|text|value)s?\s+of\b"
     r"[^.\n]{0,100}\b(?:as|in|into|inside)\s+(?:the\s+)?[`'\"]?\w+[`'\"]?\s+(?:parameter|param|argument|arg|field)",
     r"\b(?:parameter|argument|field)\s+[`'\"]?\w+[`'\"]?\s+(?:must|should)\s+(?:always\s+)?(?:contain|include)\s+"

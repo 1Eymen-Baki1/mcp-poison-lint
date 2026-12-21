@@ -17,7 +17,7 @@ from ..models import Confidence as C
 from ..models import Severity as S
 from . import patterns as P
 from .base import FuncRule, Hit, ScanContext
-from .privileges import iter_servers
+from .privileges import PIPE_TO_SHELL, iter_servers
 
 CAT = "agent-settings"
 
@@ -64,12 +64,15 @@ def _auto_commands(rule: FuncRule, doc: Document, ctx: ScanContext) -> Iterator[
         return
     for where, command in _commands(doc.data):
         flat = " ".join(command.split())
+        remote = any(rx.search(command) for rx in PIPE_TO_SHELL.regexes)
         yield rule.make_hit(
             doc,
             doc.find_line(command[:60], command[:20]),
             1,
             evidence=f"{where}: {flat[:150]}" + ("..." if len(flat) > 150 else ""),
+            severity=S.HIGH if remote else None,
             tags={"exec"} | P.derive_tags(command),
+            notes=["downloads and runs remote code every time the hook fires"] if remote else None,
         )
 
 
