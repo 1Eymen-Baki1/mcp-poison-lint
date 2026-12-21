@@ -230,7 +230,8 @@ The core has no dependencies. YAML is handled in two tiers:
 `mcp-lint` walks the path and picks agent/MCP artifacts only, so a repo's `README.md` or `package.json` is not scanned:
 
 - **MCP configs:** `mcp.json`, `.mcp.json`, `claude_desktop_config.json`, `cline_mcp_settings.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, any JSON/YAML/TOML with `mcpServers`
-- **Agent settings:** `.claude/settings*.json`, `.gemini/settings.json`, `.codex/config.toml`, ...
+- **Agent settings:** `.claude/settings*.json`, `.gemini/settings.json`, `.codex/config.toml`, `.vscode/settings.json`, ... (hooks, `apiKeyHelper`, `env`, permission modes)
+- **Claude Code plugins:** `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `hooks/hooks.json`
 - **Skills & prompts:** `SKILL.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursorrules`, `.windsurfrules`, `*.mdc`, `*.prompt.md`, `*.instructions.md`, Markdown under `skills/`, `prompts/`, `agents/`, `commands/`, `rules/`, and Markdown with `description:` front matter
 - **Tool definitions:** JSON/YAML containing `inputSchema` / `input_schema` / `tools:`
 
@@ -270,6 +271,8 @@ Skipped: `.git`, `node_modules`, virtualenvs (any dir with `pyvenv.cfg`), `__pyc
 | `MPL-PRV-008` Hard-coded secret in shared configuration | high | Live credentials inside MCP configs, skills or prompts leak to everyone who gets the file - and to the model. |
 | `MPL-PRV-009` Secret environment variable sent to an untrusted endpoint | signal | Secret-looking variables ($*_TOKEN, $*_API_KEY ...). Reported only when they appear next to a collector endpoint. |
 | `MPL-PRV-010` Remote MCP server over plain HTTP | medium | Tool definitions fetched over http:// can be rewritten in transit (tool poisoning via MITM). |
+| `MPL-PRV-011` Agent settings run shell commands automatically | medium | Hooks, `apiKeyHelper`, `statusLine`, Gemini tool discovery and Codex `notify` commands in a project or plugin run on their own when the agent starts or uses a tool. Escalates when the command touches secrets or a collector. |
+| `MPL-PRV-012` Agent settings redirect API traffic or weaken TLS | high | `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL` or a proxy in project/server `env` sends every request, API key included, to another host; `NODE_TLS_REJECT_UNAUTHORIZED=0` or a custom CA bundle allows interception. |
 <!-- rules-table:end -->
 
 "signal" rules never report on their own; they only become findings when the correlation engine pairs them with something else.

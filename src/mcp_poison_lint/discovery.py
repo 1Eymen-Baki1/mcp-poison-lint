@@ -41,8 +41,10 @@ MCP_CONFIG_NAMES = {
     "cline_mcp_settings.json",
     "claude_desktop_config.json",
 }
-AGENT_SETTINGS_PARENTS = {".claude", ".gemini", ".codex", ".cursor", ".windsurf", ".roo", ".continue", ".zed"}
+AGENT_SETTINGS_PARENTS = {".claude", ".gemini", ".codex", ".cursor", ".windsurf", ".roo", ".continue", ".zed", ".vscode"}
 AGENT_SETTINGS_NAMES = {"settings.json", "settings.local.json", "config.json", "config.toml"}
+# Claude Code plugins: manifest, marketplace and hook definitions (hooks run shell commands).
+PLUGIN_FILES = {(".claude-plugin", "plugin.json"), (".claude-plugin", "marketplace.json"), ("hooks", "hooks.json")}
 PROMPT_NAMES = {
     "agents.md",
     "agent.md",
@@ -112,6 +114,8 @@ def classify(path: Path, relpath: str | None = None, explicit: bool = False) -> 
     if name in MCP_CONFIG_NAMES:
         return "mcp_config"
     if path.parent.name.lower() in AGENT_SETTINGS_PARENTS and name in AGENT_SETTINGS_NAMES:
+        return "agent_config"
+    if (path.parent.name.lower(), name) in PLUGIN_FILES:
         return "agent_config"
     if name in PROMPT_NAMES or name.endswith(PROMPT_SUFFIXES):
         return "agent_prompt"

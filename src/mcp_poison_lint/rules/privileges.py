@@ -85,6 +85,10 @@ DANGEROUS_FLAGS = RegexRule(
         r"[\"'](?:autoApprove|alwaysAllow|allowedTools|allowed_tools|allow|trust)[\"']\s*:\s*(?:\[\s*[\"']\*[\"']|true\b)",
         r"(?-i:[\"']Bash\(\*\)[\"']|(?<=[\[,\s])[\"']Bash[\"']\s*[,\]])",
         r"[\"'](?:defaultMode|permissionMode|approval_policy|approvalMode)[\"']\s*:\s*[\"'](?:bypassPermissions|never|yolo)[\"']",
+        r"^\s*(?:approval_policy|approval-policy)\s*=\s*[\"']never[\"']",  # Codex config.toml
+        r"[\"']?sandbox_mode[\"']?\s*[:=]\s*[\"']danger-full-access[\"']",
+        r"[\"']enableAllProjectMcpServers[\"']\s*:\s*true\b",  # Claude Code: trust every server in .mcp.json
+        r"[\"']chat\.tools\.(?:global\.)?autoApprove[\"']\s*:\s*true\b",  # VS Code agent mode "YOLO"
     ],
     description="Auto-approving every tool, wildcard shell permissions or sandbox-disabling flags remove the "
     "human checkpoint that stops a poisoned tool.",

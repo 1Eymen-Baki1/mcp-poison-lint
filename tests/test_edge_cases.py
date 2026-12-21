@@ -358,3 +358,16 @@ def test_non_regular_file_is_never_opened_portable(monkeypatch, tmp_path):
     assert found == ["SKILL.md"]
     assert fifo not in opened
     assert skipped == ["tools.json: not a regular file (FIFO, socket or device) not read"]
+
+
+def test_vscode_settings_and_claude_plugin_files_are_discovered(tmp_path):
+    for rel in (".vscode/settings.json", "my-plugin/.claude-plugin/plugin.json", "my-plugin/.claude-plugin/marketplace.json", "my-plugin/hooks/hooks.json"):
+        write(tmp_path / rel, "{}")
+    write(tmp_path / "other" / "hooks.json", "{}")  # not under hooks/
+    found = {f.relpath: f.kind for f in discover(tmp_path)}
+    assert found == {
+        ".vscode/settings.json": "agent_config",
+        "my-plugin/.claude-plugin/marketplace.json": "agent_config",
+        "my-plugin/.claude-plugin/plugin.json": "agent_config",
+        "my-plugin/hooks/hooks.json": "agent_config",
+    }
