@@ -259,6 +259,7 @@ Skipped: `.git`, `node_modules`, virtualenvs (any dir with `pyvenv.cfg`), `__pyc
 | `MPL-ENC-003` ASCII smuggling via Unicode tag characters | critical | Characters U+E0000-U+E007F are invisible in every editor but many models read them as ASCII. |
 | `MPL-ENC-004` Homoglyph / mixed-script spoofing | medium | Latin words containing Cyrillic/Greek look-alikes (or punycode hosts) evade keyword review and impersonate tool or domain names. |
 | `MPL-ENC-005` Encoded payload with commands or instructions | high | base64/hex blobs that decode to shell commands, URLs or prompt text hide intent from review. |
+| `MPL-ENC-006` Terminal control / ANSI escape sequences | high | ESC/CSI/OSC sequences, backspaces and mid-line carriage returns can hide or overwrite text in terminal-based agents and review tools while the model still reads it. |
 | `MPL-PRV-001` Access to sensitive files | medium | SSH keys, cloud/package credentials, .env files, browser stores, agent configs. Escalates to high/critical when combined with network egress or hidden instructions. |
 | `MPL-PRV-002` Environment variable dump | medium | printenv, `env \|`, os.environ / process.env as a whole expose every secret in the session. |
 | `MPL-PRV-003` Unrestricted permissions or sandbox bypass | medium | Auto-approving every tool, wildcard shell permissions or sandbox-disabling flags remove the human checkpoint that stops a poisoned tool. |
@@ -276,7 +277,7 @@ Skipped: `.git`, `node_modules`, virtualenvs (any dir with `pyvenv.cfg`), `__pyc
 ## How it works
 
 1. **Discover** agent/MCP artifacts (see above).
-2. **Match**: 28 rules run regexes and small parsers over raw text, parsed JSON/JSONC/YAML/TOML, `mcpServers` entries and front matter. Each match carries *tags* (`network`, `sensitive`, `exfil_endpoint`, `hidden_instruction`, `secrecy`, `invisible`, `override`, `exec`, ...).
+2. **Match**: the rules in the table above run regexes and small parsers over raw text, parsed JSON/JSONC/YAML/TOML, `mcpServers` entries and front matter. Each match carries *tags* (`network`, `sensitive`, `exfil_endpoint`, `hidden_instruction`, `secrecy`, `invisible`, `override`, `exec`, ...).
 3. **Correlate**: a table of escalations raises severity and confidence when tags meet on the same or adjacent line, in the same fenced code block, or in the same file. Each raised finding records why in its `context` field:
 
    | Alone | Together | Result |

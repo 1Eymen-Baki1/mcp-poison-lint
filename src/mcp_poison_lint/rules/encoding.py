@@ -287,4 +287,60 @@ ENCODED_PAYLOAD = FuncRule(
     "pipe decoded content into a shell.",
 )
 
-RULES = [ZERO_WIDTH, BIDI, UNICODE_TAGS, HOMOGLYPH, ENCODED_PAYLOAD]
+# C0 controls except TAB/LF/CR/FF/VT, DEL and C1 controls (U+0080-U+009F, incl. 8-bit CSI/OSC).
+_CONTROL_RE = re.compile("[\x00-\x08\x0e-\x1f\x7f\x80-\x9f]")
+# A CR that does not end a line returns the cursor and lets later text overwrite earlier text.
+_BARE_CR_RE = re.compile(r"\r(?![\r\n])")
+# Escaped ESC/CSI inside JSON/YAML/TOML strings (not preceded by another backslash).
+_CONTROL_ESC_RE = re.compile(r"(?<!\\)\\(?:u00(?:1[bB]|9[bBdD])|x1[bB]|033\[|e\[)")
+_CONTROL_NAMES = {0x1B: "ESC", 0x9B: "CSI", 0x9D: "OSC", 0x08: "BS", 0x07: "BEL", 0x0D: "CR", 0x00: "NUL"}
+
+
+def _control_chars(rule: FuncRule, doc: Document, ctx: ScanContext) -> Iterator[Hit]:
+    found: dict[int, tuple[int, int, set[str]]] = {}
+
+    def add(m: re.Match[str], name: str) -> None:
+        line, col = doc.position(m.start())
+        first, n, names = found.get(line, (col, 0, set()))
+        names.add(name)
+        found[line] = (first, n + 1, names)
+
+    for m in _CONTROL_RE.finditer(doc.text):
+        cp = ord(m.group(0))
+        add(m, _CONTROL_NAMES.get(cp, f"U+{cp:04X}"))
+    if "\n" in doc.text:  # files with old-Mac CR-only line endings are not an overwrite trick
+        for m in _BARE_CR_RE.finditer(doc.text):
+            add(m, "CR")
+    escaped_lines: set[int] = set()
+    if doc.is_structured:
+        for m in _CONTROL_ESC_RE.finditer(doc.text):
+            line = doc.position(m.start())[0]
+            if line not in found:
+                escaped_lines.add(line)
+            add(m, "escaped ESC/CSI")
+    for line, (col, n, names) in sorted(found.items()):
+        raw = line not in escaped_lines
+        yield rule.make_hit(
+            doc,
+            line,
+            col,
+            evidence=f"{n} terminal control char(s) ({', '.join(sorted(names))}): " + snippet(doc.line_text(line), col),
+            confidence=C.HIGH if raw else C.MEDIUM,
+        )
+
+
+CONTROL_CHARS = FuncRule(
+    id="MPL-ENC-006",
+    title="Terminal control / ANSI escape sequences",
+    category=CAT,
+    severity=S.HIGH,
+    confidence=C.HIGH,
+    tags={"invisible"},
+    func=_control_chars,
+    description="ESC/CSI/OSC sequences, backspaces and mid-line carriage returns can hide or overwrite text "
+    "in terminal-based agents and review tools while the model still reads it.",
+    remediation="Strip control characters from prompts and tool metadata. Print the file with `cat -v` to "
+    "see what a terminal hides, then review the full text.",
+)
+
+RULES = [ZERO_WIDTH, BIDI, UNICODE_TAGS, HOMOGLYPH, ENCODED_PAYLOAD, CONTROL_CHARS]
