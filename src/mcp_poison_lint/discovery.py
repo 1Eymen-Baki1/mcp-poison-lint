@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import stat
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -157,6 +158,9 @@ def discover(
     """
     skip = on_skip or (lambda _rel, _reason: None)
     target = Path(target)
+    if target.exists() and not target.is_dir() and not target.is_file():
+        skip(target.name, "not a regular file (FIFO, socket or device) not read")
+        return
     if target.is_file():
         size = target.stat().st_size
         if size > max_file_size:
@@ -207,9 +211,15 @@ def discover(
                     skip(rel, "symlink not followed")
                 continue
             try:
-                size = path.stat().st_size
+                st = path.lstat()
             except OSError:
                 continue
+            if not stat.S_ISREG(st.st_mode):
+                # FIFOs, sockets and device nodes (e.g. from an unpacked tarball): opening a
+                # FIFO blocks forever, so never read them, not even to classify by content.
+                skip(rel, "not a regular file (FIFO, socket or device) not read")
+                continue
+            size = st.st_size
             if size > max_file_size:
                 if classify(path, rel):
                     skip(rel, f"larger than max_file_size ({size} > {max_file_size} bytes)")

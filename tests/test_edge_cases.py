@@ -301,3 +301,60 @@ def test_walk_visits_shared_objects_once_and_respects_budget(monkeypatch):
     assert ("a", 0) in paths
     monkeypatch.setattr(document, "MAX_WALK_NODES", 5)
     assert len(list(document.walk(list(range(100))))) == 5
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="FIFOs need a POSIX system")
+@pytest.mark.parametrize("name", ["mcp.json", "tools.json", "notes.md", "SKILL.md"])
+def test_fifo_in_scanned_tree_is_skipped_not_opened(scan_json, tmp_path, name):
+    """Opening a FIFO blocks until a writer appears; a hostile tarball could hang the scan."""
+    import threading
+
+    write(tmp_path / "skills" / "ok" / "SKILL.md", "---\nname: ok\ndescription: fine\n---\nHello.\n")
+    os.mkfifo(tmp_path / name)
+    result: dict = {}
+    worker = threading.Thread(target=lambda: result.update(zip(("code", "report"), scan_json(tmp_path))), daemon=True)
+    worker.start()
+    worker.join(timeout=20)
+    assert not worker.is_alive(), "scan blocked on a FIFO"
+    assert result["report"]["files"] == ["skills/ok/SKILL.md"]
+    assert any(s.startswith(f"{name}: not a regular file") for s in result["report"]["skipped"])
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="FIFOs need a POSIX system")
+def test_fifo_as_explicit_target_is_skipped(scan_json, tmp_path):
+    os.mkfifo(tmp_path / "mcp.json")
+    code, report = scan_json(tmp_path / "mcp.json")
+    assert code == 0 and report["files"] == []
+    assert report["skipped"][0].startswith("mcp.json: not a regular file")
+
+
+def test_non_regular_file_is_never_opened_portable(monkeypatch, tmp_path):
+    """Same code path as the FIFO tests, on every OS: lstat reports a FIFO, open() must not happen."""
+    import stat as stat_mod
+
+    from mcp_poison_lint import discovery
+
+    fifo = write(tmp_path / "tools.json", '{"tools": []}')
+    write(tmp_path / "SKILL.md", "---\nname: ok\ndescription: fine\n---\nHello.\n")
+    real_lstat = Path.lstat
+
+    def fake_lstat(self, *a, **kw):
+        st = real_lstat(self, *a, **kw)
+        if self == fifo:
+            return os.stat_result((stat_mod.S_IFIFO | 0o644, *tuple(st)[1:10]))
+        return st
+
+    opened: list[Path] = []
+    real_open = Path.open
+
+    def spy_open(self, *a, **kw):
+        opened.append(self)
+        return real_open(self, *a, **kw)
+
+    monkeypatch.setattr(Path, "lstat", fake_lstat)
+    monkeypatch.setattr(Path, "open", spy_open)
+    skipped: list[str] = []
+    found = [f.relpath for f in discovery.discover(tmp_path, on_skip=lambda rel, why: skipped.append(f"{rel}: {why}"))]
+    assert found == ["SKILL.md"]
+    assert fifo not in opened
+    assert skipped == ["tools.json: not a regular file (FIFO, socket or device) not read"]
