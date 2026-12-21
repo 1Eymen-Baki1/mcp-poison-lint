@@ -2,6 +2,6 @@
 
 Focus: design and marketing.
 
-- **Done (last round):** new README opening: centred hero, tagline, badges, section links and a "What it catches" table.
-- **Next:** a sharper PyPI description and keywords in `pyproject.toml`; a "Scanned with mcp-poison-lint" badge other projects can use.
+- **Done (last round):** README "Badge" section with a "scanned with mcp-poison-lint" badge other projects can copy.
+- **Next:** a sharper PyPI description and keywords in `pyproject.toml`.
 - **Next:** shrink `assets/demo.gif` (1.9 MB); later `mcp-lint rules --format json`.

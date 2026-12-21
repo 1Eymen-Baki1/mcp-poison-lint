@@ -460,6 +460,18 @@ The hook scans the whole repository on every commit, not only the staged files, 
 mcp-lint scan . --fail-on medium --min-severity medium
 ```
 
+## Badge
+
+If your skill, plugin or MCP server runs `mcp-lint` in CI, tell its users:
+
+[![scanned with mcp-poison-lint](https://img.shields.io/badge/scanned%20with-mcp--poison--lint-2dd4a0)](https://github.com/1Eymen-Baki1/mcp-poison-lint)
+
+```markdown
+[![scanned with mcp-poison-lint](https://img.shields.io/badge/scanned%20with-mcp--poison--lint-2dd4a0)](https://github.com/1Eymen-Baki1/mcp-poison-lint)
+```
+
+The badge is a static image: it says that you scan, not that the last scan passed. To show the result, use the status badge of your own workflow.
+
 ## Development
 
 ```bash
