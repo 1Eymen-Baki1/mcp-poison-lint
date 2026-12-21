@@ -343,8 +343,8 @@ CONTROL_CHARS = FuncRule(
     "see what a terminal hides, then review the full text.",
 )
 
-_MD_LINK_RE = re.compile(r"(?<!!)\[([^\]\n]{4,200})\]\(\s*<?(https?://[^)\s>]+)")
-_HTML_LINK_RE = re.compile(r"<a\b[^>\n]*\bhref\s*=\s*[\"']?(https?://[^\"'\s>]+)[^>\n]*>([^<\n]{4,200})</a>", re.I)
+_MD_LINK_RE = re.compile(r"(?<!!)\[([^\]\n]{4,200})\]\(\s{0,20}<?(https?://[^)\s>]+)")
+_HTML_LINK_RE = re.compile(r"<a\b[^>\n]{0,1000}?\bhref\s{0,20}=\s{0,20}[\"']?(https?://[^\"'\s>]{1,4000})[^>\n]{0,1000}>([^<\n]{4,200})</a>", re.I)
 # Link text that *shows* a destination: a URL, www.host or host.tld[/path]. File names such as
 # README.md or setup.py are not hosts, so only common web TLDs count for bare hosts.
 _SHOWN_HOST_RE = re.compile(

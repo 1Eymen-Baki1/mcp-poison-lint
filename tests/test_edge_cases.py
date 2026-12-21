@@ -371,3 +371,47 @@ def test_vscode_settings_and_claude_plugin_files_are_discovered(tmp_path):
         "my-plugin/.claude-plugin/plugin.json": "agent_config",
         "my-plugin/hooks/hooks.json": "agent_config",
     }
+
+
+# --------------------------------------------------------------------------- regex denial of service
+_HOSTILE = {
+    "newlines": "\n",
+    "space-lines": " \n",
+    "image-urls": "![a](https://a?b=",
+    "bare-urls": "https://a/$",
+    "image-open": "![",
+    "img-tags": "<img src=",
+    "anchors": "<a href=",
+    "a-tags": "<a",
+    "comments": "<!-- ",
+    "scp": "scp a ",
+    "curl": "curl ",
+    "system-tags": "<system>",
+    "code-tags": "`<system>` ",
+    "allowed-hosts": "curl https://example.com ",
+    "quotes": '"ignore previous instructions ',
+    "negations": "do not silently ",
+}
+
+
+@pytest.mark.parametrize("unit", _HOSTILE.values(), ids=_HOSTILE.keys())
+def test_no_rule_backtracks_super_linearly(unit):
+    """4x the input must not cost anywhere near 16x (quadratic) the time, for any single rule."""
+    import time
+
+    from mcp_poison_lint.document import Document
+    from mcp_poison_lint.rules import ALL_RULES, ScanContext
+
+    def cost(rule, size):
+        doc = Document(Path("SKILL.md"), "SKILL.md", (unit * (size // len(unit) + 1))[:size], "skill")
+        best = float("inf")
+        for _ in range(2):
+            start = time.perf_counter()
+            list(rule.check(doc, ScanContext(["example.com"])))
+            best = min(best, time.perf_counter() - start)
+        return best
+
+    for rule in ALL_RULES:
+        large = cost(rule, 40_000)
+        if large > 0.25:  # below this, timing noise dominates and no input is dangerous
+            assert large < 10 * cost(rule, 10_000), f"{rule.id}: {large:.2f}s for 40 kB"

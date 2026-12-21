@@ -6,7 +6,7 @@
 #       - id: mcp-poison-lint
 #         # args: [".", "--config", ".mcp-lint.toml", "--fail-on", "medium"]
 #
-# The scanner reads the whole repository (cross-file context matters), so file names are not passed.
+# `mcp-lint scan` takes a single path, so the hook scans the whole repository and file names are not passed.
 - id: mcp-poison-lint
   name: mcp-poison-lint
   description: Scan MCP configs, SKILL.md files, agent prompts and tool definitions for poisoning.

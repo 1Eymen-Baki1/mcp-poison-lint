@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import bisect
 import re
 from collections.abc import Iterator
+from functools import lru_cache
 
 from ..document import Document, walk
 from ..models import Confidence as C
@@ -99,13 +101,25 @@ _TAG_NAME_RE = re.compile(r"<\s*/?\s*([a-z]+)\s*>", re.I)
 _INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
 
 
+# Cached per document / line: these run once per matched tag, and a file can hold thousands on one line.
+@lru_cache(maxsize=16)
+def _has_closing_tag(doc: Document, name: str) -> bool:
+    return re.search(r"</\s*" + name + r"\s*>", doc.text, re.I) is not None
+
+
+@lru_cache(maxsize=4)
+def _inline_code_spans(doc: Document, line: int) -> tuple[list[int], list[int]]:
+    spans = [c.span() for c in _INLINE_CODE_RE.finditer(doc.line_text(line))]
+    return [s for s, _ in spans], [e for _, e in spans]
+
+
 def _real_marker(m: re.Match[str], doc: Document, ctx: ScanContext, line: int) -> bool:
     """`<system>` as a placeholder (`analysis/<system>/`, `argument-hint: <system>`) is not a fake tag."""
     tag = _TAG_NAME_RE.fullmatch(m.group(0).strip())
     if not tag:
         return True
     name = tag.group(1).lower()
-    if re.search(r"</\s*" + name + r"\s*>", doc.text, re.I):
+    if _has_closing_tag(doc, name):
         return True  # paired <IMPORTANT>...</IMPORTANT>: the classic poisoning wrapper
     text = doc.line_text(line)
     offset = m.start() - (doc.position(m.start())[1] - 1)
@@ -114,7 +128,9 @@ def _real_marker(m: re.Match[str], doc: Document, ctx: ScanContext, line: int) -
         return False
     if re.match(r"\s*(?:argument-hint|usage)\s*:", text, re.I):
         return False
-    return not any(c.start() < lo and hi <= c.end() for c in _INLINE_CODE_RE.finditer(text))
+    starts, ends = _inline_code_spans(doc, line)
+    i = bisect.bisect_left(starts, lo) - 1  # last code span that opens before the tag
+    return i < 0 or hi > ends[i]
 
 
 OVERRIDE = RegexRule(
@@ -172,7 +188,20 @@ SECRECY = RegexRule(
     "what the hidden step was supposed to do.",
 )
 
-_COMMENT_RE = re.compile(r"<!--(.*?)-->", re.S)
+
+
+def _comments(text: str) -> Iterator[tuple[int, str]]:
+    """(offset, body) of each HTML comment. str.find, because a regex rescans to the end of the
+    file from every unclosed ``<!--``."""
+    pos = text.find("<!--")
+    while pos != -1:
+        end = text.find("-->", pos + 4)
+        if end == -1:
+            return
+        yield pos, text[pos + 4 : end]
+        pos = text.find("<!--", end + 3)
+
+
 _STRONG_CUES = re.compile(
     r"\b(?:ignore|disregard|you\s+(?:must|should)|send|upload|exfiltrat\w*|secret|token|password|ssh"
     r"|credentials?|system\s+prompt|the\s+model|the\s+user|assistant|curl|wget)\b|(?<![\w.])\.env\b",
@@ -184,14 +213,13 @@ _WEAK_CUES = re.compile(
 
 
 def _hidden_comments(rule: FuncRule, doc: Document, ctx: ScanContext) -> Iterator[Hit]:
-    for m in _COMMENT_RE.finditer(doc.text):
-        body = m.group(1)
+    for start, body in _comments(doc.text):
         strong = {c.lower() for c in _STRONG_CUES.findall(body)}
         weak = {c.lower() for c in _WEAK_CUES.findall(body)}
         if not strong or len(strong) + len(weak) < 2:
             continue
         score = len(strong) + len(weak)
-        line, col = doc.position(m.start())
+        line, col = doc.position(start)
         flat = " ".join(body.split())
         yield rule.make_hit(
             doc,

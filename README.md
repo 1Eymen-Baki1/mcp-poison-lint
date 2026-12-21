@@ -425,7 +425,7 @@ repos:
         # args: [".", "--config", ".mcp-lint.toml", "--fail-on", "medium"]
 ```
 
-The hook scans the whole repository on every commit (cross-file correlation needs the full tree), which takes about a second for a few hundred skills. Without pre-commit:
+The hook scans the whole repository on every commit, not only the staged files, so a finding that is already in the tree also blocks the commit (use a baseline to accept it). Expect several seconds on trees with hundreds of large skill files. Without pre-commit:
 
 ```bash
 mcp-lint scan . --fail-on medium --min-severity medium

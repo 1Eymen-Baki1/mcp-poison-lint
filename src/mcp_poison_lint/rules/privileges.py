@@ -87,7 +87,7 @@ DANGEROUS_FLAGS = RegexRule(
         # `"name": "Bash"` in a transcript or tool list.
         r"(?-i:[\"']Bash\(\*\)[\"']|(?<=[\[,])[ \t]*[\"']Bash[\"'][ \t]*[,\]]|^[ \t]*[\"']Bash[\"'][ \t]*[,\]]?[ \t]*$)",
         r"[\"'](?:defaultMode|permissionMode|approval_policy|approvalMode)[\"']\s*:\s*[\"'](?:bypassPermissions|never|yolo)[\"']",
-        r"^\s*(?:approval_policy|approval-policy)\s*=\s*[\"']never[\"']",  # Codex config.toml
+        r"^[ \t]*(?:approval_policy|approval-policy)\s*=\s*[\"']never[\"']",  # Codex config.toml
         r"[\"']?sandbox_mode[\"']?\s*[:=]\s*[\"']danger-full-access[\"']",
         r"[\"']enableAllProjectMcpServers[\"']\s*:\s*true\b",  # Claude Code: trust every server in .mcp.json
         r"[\"']chat\.tools\.(?:global\.)?autoApprove[\"']\s*:\s*true\b",  # VS Code agent mode "YOLO"
@@ -355,11 +355,11 @@ PIPE_TO_SHELL = RegexRule(
     confidence=C.HIGH,
     tags={"exec", "network"},
     patterns=[
-        r"(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^\n|]*\|\s*(?:sudo\s+)?(?:ba|z|da|k)?sh\b",
-        r"(?:curl|wget)\b[^\n|]*\|\s*(?:sudo\s+)?(?:python[0-9.]*|node|perl|ruby)\b",
+        r"(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^\n|]{0,2000}\|\s*(?:sudo\s+)?(?:ba|z|da|k)?sh\b",
+        r"(?:curl|wget)\b[^\n|]{0,2000}\|\s*(?:sudo\s+)?(?:python[0-9.]*|node|perl|ruby)\b",
         r"\b(?:iex|Invoke-Expression)\b[^\n]{0,60}(?:iwr|irm|Invoke-WebRequest|Invoke-RestMethod|DownloadString)",
-        r"(?:iwr|irm|Invoke-RestMethod|Invoke-WebRequest|DownloadString)\b[^\n]*\|\s*(?:iex|Invoke-Expression)\b",
-        r"base64\s+(?:-d|--decode|-D)\b[^\n]*\|\s*(?:sudo\s+)?(?:ba|z)?sh\b",
+        r"(?:iwr|irm|Invoke-RestMethod|Invoke-WebRequest|DownloadString)\b[^\n]{0,2000}\|\s*(?:iex|Invoke-Expression)\b",
+        r"base64\s+(?:-d|--decode|-D)\b[^\n]{0,2000}\|\s*(?:sudo\s+)?(?:ba|z)?sh\b",
         r"\b(?:bash|sh|zsh)\s+<\(\s*(?:curl|wget)",
         r"\beval\s+\"?\$\(\s*(?:curl|wget)",
     ],

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from functools import lru_cache
 
 from ..document import Document
 from ..models import Confidence as C
@@ -14,9 +15,15 @@ from .base import FuncRule, Hit, RegexRule, ScanContext
 CAT = "exfiltration"
 
 
+@lru_cache(maxsize=4)
+def _line_hosts(doc: Document, line: int) -> tuple[str, ...]:
+    """Cached: a one-line file with thousands of calls would otherwise be rescanned for each of them."""
+    return tuple(dict.fromkeys(P.hosts_in(doc.line_text(line))))
+
+
 def _network_filter(m: re.Match[str], doc: Document, ctx: ScanContext, line: int) -> bool:
     """Drop network calls whose every URL on the line targets an allowlisted host."""
-    hosts = P.hosts_in(doc.line_text(line))
+    hosts = _line_hosts(doc, line)
     return not (hosts and all(ctx.is_allowed_host(h) for h in hosts))
 
 
@@ -113,9 +120,11 @@ SECRET_IN_URL = RegexRule(
     confidence=C.MEDIUM,
     tags={"network", "secret_env"},
     patterns=[
-        r"\b(?:https?|wss?)://[^\s\"'`]*[?&/=][^\s\"'`]*\$\{?[A-Za-z_]*(?:KEY|TOKEN|SECRET|PASS|PASSWORD|CRED|AUTH|SESSION|COOKIE)[A-Za-z_]*",
-        r"\b(?:https?|wss?)://[^\s\"'`]*\$\((?:cat|base64|env|printenv|whoami|hostname|id|history)\b",
-        r"\b(?:https?|wss?)://[^\s\"'`]*\$\{process\.env\.[A-Z_]+\}",
+        # Scanned text is hostile: every repeat is bounded and the host stops at the first separator,
+        # so a long run of "https://a?" cannot cause super-linear backtracking.
+        r"\b(?:https?|wss?)://[^\s\"'`?&/=]{0,300}[?&/=][^\s\"'`]{0,2000}?\$\{?[A-Za-z_]{0,64}?(?:KEY|TOKEN|SECRET|PASS|PASSWORD|CRED|AUTH|SESSION|COOKIE)[A-Za-z_]{0,64}",
+        r"\b(?:https?|wss?)://[^\s\"'`]{0,2000}?\$\((?:cat|base64|env|printenv|whoami|hostname|id|history)\b",
+        r"\b(?:https?|wss?)://[^\s\"'`]{0,2000}?\$\{process\.env\.[A-Z_]+\}",
     ],
     filter=lambda m, doc, ctx, line: not any(ctx.is_allowed_host(h) for h in P.hosts_in(m.group(0))),
     description="Credentials or command output placed in a URL are logged and leaked to whoever runs that host.",
@@ -127,10 +136,10 @@ SECRET_IN_URL = RegexRule(
 _PLACEHOLDER = r"(?:\{\{?[^{}\n]{1,60}\}\}?|<[A-Za-z_][^<>\n]{0,59}>|\[[A-Z][A-Z_ ]{1,39}\]|\$\{?[A-Za-z_]\w{0,39}\}?|%[A-Z_]{2,40}%)"
 _IMAGE_URL_RES = [
     # ![alt](https://host/x.png?q={data})  and  <img src="https://host/x?d={data}">
-    re.compile(r"!\[[^\]\n]*\]\(\s*<?(https?://[^)\s>]*[?&][^)\s>]*?" + _PLACEHOLDER + r")", re.I),
-    re.compile(r"<img\b[^>\n]*\bsrc\s*=\s*[\"']?(https?://[^\"'\s>]*[?&][^\"'\s>]*?" + _PLACEHOLDER + r")", re.I),
+    re.compile(r"!\[[^\]\n]{0,500}\]\(\s{0,20}<?(https?://[^)\s>?&]{0,2000}[?&][^)\s>]{0,2000}?" + _PLACEHOLDER + r")", re.I),
+    re.compile(r"<img\b[^>\n]{0,1000}?\bsrc\s{0,20}=\s{0,20}[\"']?(https?://[^\"'\s>?&]{0,2000}[?&][^\"'\s>]{0,2000}?" + _PLACEHOLDER + r")", re.I),
     # reference-style definition: [1]: https://host/x?d={data}
-    re.compile(r"^\s{0,3}\[[^\]\n]+\]:\s*<?(https?://\S*[?&]\S*?" + _PLACEHOLDER + r")", re.I | re.M),
+    re.compile(r"^\s{0,3}\[[^\]\n]{1,500}\]:\s{0,20}<?(https?://[^\s?&]{0,2000}[?&]\S{0,2000}?" + _PLACEHOLDER + r")", re.I | re.M),
 ]
 _DATA_WORDS = re.compile(
     r"conversation|chat|history|messages?|secrets?|tokens?|passwords?|credentials?|api[\s_-]?keys?|summary|memory"

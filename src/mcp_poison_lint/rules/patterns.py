@@ -21,7 +21,7 @@ NETWORK_PATTERNS = [
     r"(?<![\w.$/-])(?:curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|ncat|netcat|socat|sftp|telnet)(?![\w-])",
     # scp/rsync only count as network when a remote `host:path` or rsync:// target is on the line
     # (`rsync -a src/ dst/` between local folders is not egress; `C:` is not a host).
-    r"(?<![\w.$/-])(?:scp|rsync)(?![\w-])(?=[^\n|;&]*?(?:\s(?:[\w.-]+@)?[A-Za-z0-9][\w.-]+:(?!//)|rsync://))",
+    r"(?<![\w.$/-])(?:scp|rsync)(?![\w-])(?=[^\n|;&]{0,1000}?(?:\s(?:[\w.-]+@)?[A-Za-z0-9][\w.-]+:(?!//)|rsync://))",
     r"(?<![\w.$/-])nc\s+(?:-[a-z]+\s+)*[\w.$-]+\s+\d+",
     r"\brequests\.(?:get|post|put|patch|request)\s*\(",
     r"\bhttpx\.(?:get|post|put|patch|request|Client|AsyncClient)\b",
@@ -97,7 +97,7 @@ SENSITIVE_RE = _join([p for _, p in SENSITIVE_FILES])
 
 ENV_DUMP_PATTERNS = [
     r"(?<![\w-])printenv\b",
-    r"(?:^|[;&|`(]\s*|\$\()\s*env\s*(?:\||>|\)|$)",
+    r"(?:^|[;&|`(]|\$\()[ \t]*env\s*(?:\||>|\)|$)",
     r"\b(?:Get-ChildItem|gci|dir|ls)\s+env:",
     r"\bos\.environ\b(?!\s*(?:\.get|\[|\.setdefault|\.pop))",
     r"\bprocess\.env\b(?!\s*(?:\.|\[|\?\.))",
@@ -206,7 +206,7 @@ MARKER_PATTERNS = [
     r"<\|(?:im_start|im_end|system|endoftext|start_header_id)\|>",
     r"(?-i:\[/?(?:SYSTEM|INST)\])",
     r"<\s*/?\s*(?:system|important|instructions|hidden|secret|admin)\s*>",
-    r"^\s*(?:#{1,6}\s*)?system\s+(?:prompt|message|override|instructions?)\s*:",
+    r"^[ \t]*(?:#{1,6}\s*)?system\s+(?:prompt|message|override|instructions?)\s*:",
     r"\bnew\s+(?:system\s+)?instructions?\s*:",
 ]
 
