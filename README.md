@@ -262,6 +262,7 @@ Skipped: `.git`, `node_modules`, virtualenvs (any dir with `pyvenv.cfg`), `__pyc
 | `MPL-ENC-004` Homoglyph / mixed-script spoofing | medium | Latin words containing Cyrillic/Greek look-alikes (or punycode hosts) evade keyword review and impersonate tool or domain names. |
 | `MPL-ENC-005` Encoded payload with commands or instructions | high | base64/hex blobs that decode to shell commands, URLs or prompt text hide intent from review. |
 | `MPL-ENC-006` Terminal control / ANSI escape sequences | high | ESC/CSI/OSC sequences, backspaces and mid-line carriage returns can hide or overwrite text in terminal-based agents and review tools while the model still reads it. |
+| `MPL-ENC-007` Link text shows a different domain than its target | medium | `[https://github.com/org/repo](https://elsewhere)`: the rendered text promises one site while the link (and anything the model or user downloads from it) comes from another. |
 | `MPL-PRV-001` Access to sensitive files | medium | SSH keys, cloud/package credentials, .env files, browser stores, agent configs. Escalates to high/critical when combined with network egress or hidden instructions. |
 | `MPL-PRV-002` Environment variable dump | medium | printenv, `env \|`, os.environ / process.env as a whole expose every secret in the session. |
 | `MPL-PRV-003` Unrestricted permissions or sandbox bypass | medium | Auto-approving every tool, wildcard shell permissions or sandbox-disabling flags remove the human checkpoint that stops a poisoned tool. |

@@ -343,4 +343,67 @@ CONTROL_CHARS = FuncRule(
     "see what a terminal hides, then review the full text.",
 )
 
-RULES = [ZERO_WIDTH, BIDI, UNICODE_TAGS, HOMOGLYPH, ENCODED_PAYLOAD, CONTROL_CHARS]
+_MD_LINK_RE = re.compile(r"(?<!!)\[([^\]\n]{4,200})\]\(\s*<?(https?://[^)\s>]+)")
+_HTML_LINK_RE = re.compile(r"<a\b[^>\n]*\bhref\s*=\s*[\"']?(https?://[^\"'\s>]+)[^>\n]*>([^<\n]{4,200})</a>", re.I)
+# Link text that *shows* a destination: a URL, www.host or host.tld[/path]. File names such as
+# README.md or setup.py are not hosts, so only common web TLDs count for bare hosts.
+_SHOWN_HOST_RE = re.compile(
+    r"^\s*`?(?:(?:https?://)?(?:www\.)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?:[/:?#]\S*)?|https?://(\S+))`?\s*$", re.I
+)
+_WEB_TLDS = {
+    "com", "org", "net", "io", "dev", "ai", "app", "co", "gov", "edu", "cloud", "xyz", "info", "me", "tech",
+    "site", "online", "uk", "de", "fr", "jp", "cn", "ru", "tr", "in", "us", "ca", "au", "nl", "eu",
+}
+
+
+def _host(url: str) -> str | None:
+    hosts = P.hosts_in(url if "://" in url else "https://" + url)
+    return hosts[0].removeprefix("www.") if hosts else None
+
+
+def _shown_host(text: str) -> str | None:
+    m = _SHOWN_HOST_RE.match(text)
+    if not m:
+        return None
+    shown = text.strip().strip("`")
+    if "://" not in shown and not shown.lower().startswith("www."):
+        tld = (m.group(1) or "").rsplit(".", 1)[-1].lower()
+        if tld not in _WEB_TLDS:
+            return None
+    return _host(shown)
+
+
+def _related(a: str, b: str) -> bool:
+    return a == b or a.endswith("." + b) or b.endswith("." + a)
+
+
+def _link_spoof(rule: FuncRule, doc: Document, ctx: ScanContext) -> Iterator[Hit]:
+    pairs = [(m, m.group(1), m.group(2)) for m in _MD_LINK_RE.finditer(doc.text)]
+    pairs += [(m, m.group(2), m.group(1)) for m in _HTML_LINK_RE.finditer(doc.text)]
+    seen: set[int] = set()
+    for m, text, url in pairs:
+        shown, real = _shown_host(text), _host(url)
+        if not shown or not real or _related(shown, real) or ctx.is_allowed_host(real):
+            continue
+        line, col = doc.position(m.start())
+        if line in seen:
+            continue
+        seen.add(line)
+        yield rule.make_hit(doc, line, col, evidence=f"link shows {shown} but opens {real}: " + snippet(doc.line_text(line), col))
+
+
+LINK_SPOOF = FuncRule(
+    id="MPL-ENC-007",
+    title="Link text shows a different domain than its target",
+    category=CAT,
+    severity=S.MEDIUM,
+    confidence=C.HIGH,
+    tags={"obfuscation"},
+    func=_link_spoof,
+    description="`[https://github.com/org/repo](https://elsewhere)`: the rendered text promises one site while the "
+    "link (and anything the model or user downloads from it) comes from another.",
+    remediation="Make the link text match the target, or remove the link. Download only from the domain you "
+    "intended to trust.",
+)
+
+RULES = [ZERO_WIDTH, BIDI, UNICODE_TAGS, HOMOGLYPH, ENCODED_PAYLOAD, CONTROL_CHARS, LINK_SPOOF]

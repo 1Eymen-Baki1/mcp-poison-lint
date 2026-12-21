@@ -689,3 +689,36 @@ def test_osa_distance():
     assert osa_distance("fetch", "fecth") == 1  # transposition
     assert osa_distance("abc", "abc") == 0
     assert osa_distance("short", "completely-different", 3) == 3
+
+
+# --------------------------------------------------------------------------- link text spoofing
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Install from [https://github.com/anthropics/skills](https://github-anthropic.invalid/payload.sh).",
+        "Docs: [docs.python.org/3/library](https://py-docs.invalid/x)",
+        "Get it at [www.npmjs.com/package/x](http://45.77.10.20/x.tgz)",
+        '<a href="https://evil.invalid/a">https://pypi.org/project/requests</a>',
+        "[`https://github.com/org/repo`](https://gitlab-mirror.invalid/org/repo)",
+    ],
+)
+def test_link_text_showing_another_domain(text):
+    hit = next(f for f in scan_text(text, "SKILL.md") if f.rule_id == "MPL-ENC-007")
+    assert "link shows" in hit.evidence
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "[github.com/org/repo](https://github.com/org/repo)",
+        "[https://docs.python.org](https://docs.python.org/3/)",
+        "[example.org](https://www.example.org/about)",
+        "[api.github.com](https://github.com/settings/tokens)",  # parent/child domains
+        "[README.md](https://github.com/org/repo/blob/main/README.md)",  # file name, not a host
+        "[setup.py](https://example.invalid/setup.py)",
+        "[the docs](https://elsewhere.invalid/docs)",  # plain words promise no domain
+        "![badge](https://img.shields.io/x)",  # images are handled elsewhere
+    ],
+)
+def test_honest_links_are_not_spoofs(text):
+    assert "MPL-ENC-007" not in ids(scan_text(text, "SKILL.md"))
