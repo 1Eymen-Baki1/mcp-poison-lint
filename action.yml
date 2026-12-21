@@ -1,0 +1,102 @@
+name: mcp-poison-lint
+description: Offline static scan of MCP configs, SKILL.md files, agent prompts and tool definitions for poisoning.
+author: mcp-poison-lint contributors
+branding:
+  icon: shield
+  color: red
+
+inputs:
+  path:
+    description: File or directory to scan, relative to the workspace.
+    default: "."
+  fail-on:
+    description: Fail the step when a finding is at or above this severity (low, medium, high, critical).
+    default: high
+  config:
+    description: Path to a trusted .mcp-lint.toml / .mcp-lint.json. A config inside the scanned directory is never applied without it.
+    default: ""
+  baseline:
+    description: JSON report of accepted findings (from `--format json`); only new findings fail the step.
+    default: ""
+  format:
+    description: Log output, `github` (annotations on the PR diff) or `terminal`.
+    default: github
+  summary:
+    description: Append the Markdown report to the job summary (true/false).
+    default: "true"
+  sarif-file:
+    description: If set, also write a SARIF report to this path, for github/codeql-action/upload-sarif.
+    default: ""
+
+outputs:
+  exit-code:
+    description: 0 = passed, 1 = findings at or above fail-on, 2 = usage or I/O error.
+    value: ${{ steps.scan.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    # The scanner is installed from this action's own checkout, so the ref you pin in `uses:`
+    # is exactly the code that runs. Nothing from the scanned repository is installed or executed.
+    - name: Install mcp-poison-lint
+      id: install
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        # First interpreter that actually runs and is new enough (on Windows `python3` can be the
+        # Microsoft Store placeholder, which exists on PATH but only prints an error).
+        PY=""
+        for cand in python3 python; do
+          if "$cand" -c 'import sys; sys.exit(sys.version_info < (3, 11))' > /dev/null 2>&1; then
+            PY="$cand"
+            break
+          fi
+        done
+        if [ -z "$PY" ]; then
+          echo "::error title=mcp-poison-lint::Python 3.11+ is required. Add actions/setup-python (python-version: '3.12') before this action."
+          exit 2
+        fi
+        VENV="$RUNNER_TEMP/mcp-poison-lint-venv"
+        "$PY" -m venv "$VENV"
+        if [ -d "$VENV/Scripts" ]; then BIN="$VENV/Scripts"; else BIN="$VENV/bin"; fi
+        "$BIN/python" -m pip install --quiet --disable-pip-version-check "$ACTION_PATH"
+        "$BIN/mcp-lint" --version
+        echo "bin=$BIN" >> "$GITHUB_OUTPUT"
+
+    - name: Scan
+      id: scan
+      shell: bash
+      # Inputs reach the script only through the environment, never through ${{ }} in the script
+      # body, so a crafted input cannot inject shell code.
+      env:
+        BIN: ${{ steps.install.outputs.bin }}
+        TARGET: ${{ inputs.path }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        CONFIG: ${{ inputs.config }}
+        BASELINE: ${{ inputs.baseline }}
+        FORMAT: ${{ inputs.format }}
+        SUMMARY: ${{ inputs.summary }}
+        SARIF_FILE: ${{ inputs.sarif-file }}
+      run: |
+        args=(scan "$TARGET" --fail-on "$FAIL_ON")
+        if [ -n "$CONFIG" ]; then args+=(--config "$CONFIG"); fi
+        if [ -n "$BASELINE" ]; then args+=(--baseline "$BASELINE"); fi
+        case "$FORMAT" in github) fmt=(--format github) ;; terminal) fmt=(--no-color) ;; *)
+          echo "::error title=mcp-poison-lint::format must be github or terminal, got '$FORMAT'"; exit 2 ;;
+        esac
+
+        set +e
+        "$BIN/mcp-lint" "${args[@]}" "${fmt[@]}"
+        code=$?
+        if [ "$SUMMARY" = "true" ]; then
+          "$BIN/mcp-lint" "${args[@]}" --format md -o "$RUNNER_TEMP/mcp-poison-lint.md" > /dev/null 2>&1
+          cat "$RUNNER_TEMP/mcp-poison-lint.md" >> "$GITHUB_STEP_SUMMARY"
+        fi
+        if [ -n "$SARIF_FILE" ]; then
+          "$BIN/mcp-lint" "${args[@]}" --format sarif -o "$SARIF_FILE" > /dev/null 2>&1
+        fi
+        set -e
+
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        exit "$code"

@@ -158,3 +158,37 @@ def test_yaml_tool_definitions_with_and_without_pyyaml(tmp_path, scan_json, monk
     monkeypatch.setattr(document, "_yaml", yaml)
     _, report = scan_json(tmp_path)
     assert {"MPL-INJ-007", "MPL-PRV-005", "MPL-PRV-006"} <= {f["rule_id"] for f in report["findings"]}
+
+
+# --------------------------------------------------------------------------- GitHub Action and pre-commit hook
+def test_composite_action_never_interpolates_inputs_into_scripts():
+    yaml = pytest.importorskip("yaml")
+    action = yaml.safe_load((ROOT / "action.yml").read_text(encoding="utf-8"))
+    assert action["runs"]["using"] == "composite"
+    for step in action["runs"]["steps"]:
+        # ${{ }} inside `run:` is expanded before the shell sees it: script injection
+        assert "${{" not in step.get("run", ""), step["name"]
+        assert step["shell"] == "bash"
+    referenced = " ".join(str(v) for step in action["runs"]["steps"] for v in step.get("env", {}).values())
+    for name in action["inputs"]:
+        assert f"inputs.{name}" in referenced, f"input {name!r} is declared but never used"
+
+
+def test_composite_action_defaults_match_the_cli():
+    yaml = pytest.importorskip("yaml")
+    from mcp_poison_lint.cli import SEVERITIES
+
+    action = yaml.safe_load((ROOT / "action.yml").read_text(encoding="utf-8"))
+    assert action["inputs"]["fail-on"]["default"] in SEVERITIES
+    assert action["inputs"]["path"]["default"] == "."
+
+
+def test_pre_commit_hook_runs_an_installed_console_script():
+    yaml = pytest.importorskip("yaml")
+    import tomllib
+
+    hooks = yaml.safe_load((ROOT / ".pre-commit-hooks.yaml").read_text(encoding="utf-8"))
+    scripts = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["scripts"]
+    (hook,) = hooks
+    assert hook["language"] == "python" and hook["pass_filenames"] is False
+    assert hook["entry"].split()[0] in scripts

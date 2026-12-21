@@ -83,3 +83,40 @@ jobs:
 
       - name: Clean sample must exit with code 0
         run: mcp-lint scan tests/fixtures/clean_skill --fail-on low
+  action:
+    name: composite action (uses ./, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Clean sample passes
+        uses: ./
+        with:
+          path: tests/fixtures/clean_skill
+          fail-on: low
+
+      - name: Poisoned sample fails
+        id: poisoned
+        continue-on-error: true
+        uses: ./
+        with:
+          path: examples/poisoned_tool
+          format: terminal # no annotations on this repository's own diff
+          summary: "false"
+          sarif-file: poisoned.sarif
+
+      - name: Poisoned sample must have failed with exit code 1 and written SARIF
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.poisoned.outcome }}
+        run: |
+          test "$OUTCOME" = failure || { echo "::error::poisoned sample did not fail (outcome: $OUTCOME)"; exit 1; }
+          python -c "import json; assert json.load(open('poisoned.sarif'))['runs'][0]['results']"

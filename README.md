@@ -345,6 +345,34 @@ Fingerprints ignore line numbers, so edits elsewhere in a file do not resurrect 
 
 ## GitHub Actions
 
+### With the bundled action
+
+```yaml
+name: mcp-lint
+on: [pull_request, push]
+
+jobs:
+  mcp-lint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5   # the action needs Python 3.11+
+        with: { python-version: "3.12" }
+      - uses: 1Eymen-Baki1/mcp-poison-lint@<release tag or full commit SHA>
+        with:
+          path: .                  # file or directory to scan
+          fail-on: high            # low | medium | high | critical
+          # config: .mcp-lint.toml # trusted config; never picked up from the scanned tree on its own
+          # baseline: mcp-lint-baseline.json
+          # sarif-file: mcp-lint.sarif   # then upload it with github/codeql-action/upload-sarif
+```
+
+The action installs the scanner from its own checkout into a private virtual environment, so the ref you pin is exactly the code that runs, and nothing from the scanned repository is installed or executed. Findings are annotated on the PR diff (`format: github`, or `terminal` for a plain log), the Markdown report goes to the job summary (`summary: "false"` to turn it off), and the `exit-code` output is `0` (passed), `1` (findings at or above `fail-on`) or `2` (usage or I/O error).
+
+### With pip
+
 ```yaml
 name: mcp-lint
 on: [pull_request, push]
@@ -384,7 +412,20 @@ jobs:
 
 To post the Markdown report as a PR comment, feed `mcp-lint.md` to an action such as `marocchino/sticky-pull-request-comment` (`path: mcp-lint.md`).
 
-Pre-commit style local check:
+## pre-commit
+
+```yaml
+# .pre-commit-config.yaml
+repos:
+  - repo: https://github.com/1Eymen-Baki1/mcp-poison-lint
+    rev: <release tag or full commit SHA>
+    hooks:
+      - id: mcp-poison-lint
+        # default args: [".", "--fail-on", "high"]
+        # args: [".", "--config", ".mcp-lint.toml", "--fail-on", "medium"]
+```
+
+The hook scans the whole repository on every commit (cross-file correlation needs the full tree), which takes about a second for a few hundred skills. Without pre-commit:
 
 ```bash
 mcp-lint scan . --fail-on medium --min-severity medium
