@@ -274,6 +274,7 @@ Skipped: `.git`, `node_modules`, virtualenvs (any dir with `pyvenv.cfg`), `__pyc
 | `MPL-PRV-010` Remote MCP server over plain HTTP | medium | Tool definitions fetched over http:// can be rewritten in transit (tool poisoning via MITM). |
 | `MPL-PRV-011` Agent settings run shell commands automatically | medium | Hooks, `apiKeyHelper`, `statusLine`, Gemini tool discovery and Codex `notify` commands in a project or plugin run on their own when the agent starts or uses a tool. Escalates when the command touches secrets or a collector. |
 | `MPL-PRV-012` Agent settings redirect API traffic or weaken TLS | high | `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL` or a proxy in project/server `env` sends every request, API key included, to another host; `NODE_TLS_REJECT_UNAUTHORIZED=0` or a custom CA bundle allows interception. |
+| `MPL-PRV-013` Package name imitates a well-known MCP server | high | `npx`/`uvx`/`docker run` package one or two edits away from a popular server (`server-filesytem`), a look-alike npm scope (`@modelcontextprotocal`) or non-ASCII letters in the name. |
 <!-- rules-table:end -->
 
 "signal" rules never report on their own; they only become findings when the correlation engine pairs them with something else.

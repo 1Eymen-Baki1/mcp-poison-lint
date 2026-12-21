@@ -279,7 +279,8 @@ def _py_pinned(pkg: str) -> bool:
     return bool(re.search(r"==\s*\d|@\s*\d|@[0-9a-f]{7,}|\.whl$", pkg)) or pkg.startswith(("./", "/", "."))
 
 
-def unpinned_package(argv: list[str]) -> str | None:
+def package_spec(argv: list[str]) -> tuple[str, str] | None:
+    """(ecosystem, package spec as written) for npx/bunx/pnpm dlx, uvx/pipx run and docker/podman run."""
     if not argv:
         return None
     p, rest = prog(argv[0]), argv[1:]
@@ -288,7 +289,7 @@ def unpinned_package(argv: list[str]) -> str | None:
     if p in _NPX:
         pos, flag_pkg = _first_positional(rest, _NPX_VALUE_FLAGS)
         pkg = flag_pkg or pos
-        return pkg if pkg and not _npm_pinned(pkg) else None
+        return ("npm", pkg) if pkg else None
     if p == "uv" and rest[:2] == ["tool", "run"]:
         p, rest = "uvx", rest[2:]
     if p == "pipx" and rest[:1] == ["run"]:
@@ -296,16 +297,27 @@ def unpinned_package(argv: list[str]) -> str | None:
     if p == "uvx":
         pos, flag_pkg = _first_positional(rest, {"--from", "--with", "--python", "-p", "--index-url"})
         pkg = flag_pkg or pos
-        return pkg if pkg and not _py_pinned(pkg) else None
+        return ("pypi", pkg) if pkg else None
     if p in ("docker", "podman") and "run" in rest:
         after = rest[rest.index("run") + 1 :]
         image, _ = _first_positional(after, _DOCKER_VALUE_FLAGS)
-        if not image or "@sha256:" in image:
-            return None
-        last = image.rsplit("/", 1)[-1]
-        if ":" not in last or last.endswith(":latest"):
-            return image
+        return ("docker", image) if image else None
     return None
+
+
+def unpinned_package(argv: list[str]) -> str | None:
+    spec = package_spec(argv)
+    if spec is None:
+        return None
+    eco, pkg = spec
+    if eco == "npm":
+        return pkg if not _npm_pinned(pkg) else None
+    if eco == "pypi":
+        return pkg if not _py_pinned(pkg) else None
+    if "@sha256:" in pkg:
+        return None
+    last = pkg.rsplit("/", 1)[-1]
+    return pkg if ":" not in last or last.endswith(":latest") else None
 
 
 def _unpinned(rule: FuncRule, doc: Document, ctx: ScanContext) -> Iterator[Hit]:
