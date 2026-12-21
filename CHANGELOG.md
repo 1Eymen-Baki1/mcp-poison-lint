@@ -4,6 +4,36 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+
+- **Regex denial of service.** Crafted files under the size limit could hang the scan. The worst case,
+  `MPL-EXF-005`, is present in 0.2.0. All rules are now tested for super-linear growth.
+- FIFOs, sockets and device nodes in the scanned tree are skipped instead of opened, which could block forever.
+
+### Added
+
+- `MPL-ENC-006` terminal control characters and ANSI escape sequences.
+- `MPL-ENC-007` link text that shows a different domain than its target.
+- `MPL-EXF-006` data exfiltration through rendered image URLs.
+- `MPL-PRV-011` agent settings that run shell commands automatically (hooks, status line, key helpers).
+- `MPL-PRV-012` agent settings that redirect model API traffic or weaken TLS verification.
+- `MPL-PRV-013` package names that imitate well-known MCP servers.
+- Override phrases in nine more languages, conversation and system-prompt theft through tool parameters, and
+  new description cues (tool preference, text addressed to the model, padding).
+- VS Code settings and Claude Code plugin manifests and hooks are scanned as agent settings.
+- `--format github`: findings as annotations on the PR diff.
+- A GitHub Action (`action.yml`) and a pre-commit hook (`.pre-commit-hooks.yaml`).
+
+### Changed
+
+- In Markdown, "same file" correlation now means the same section and at most 80 lines apart.
+- Far fewer false positives on real skills: attack phrases quoted inside warnings are low, and `<system>`
+  placeholders, negated secrecy, local `rsync`/`scp` and a skill's own `~/.claude/` files are no longer flagged.
+
+Severities and fingerprints of some findings change, so regenerate baselines after upgrading.
+
 ## [0.2.0] - 2026-12-20
 
 First release published to PyPI. Contains security fixes; upgrade from 0.1.0.
