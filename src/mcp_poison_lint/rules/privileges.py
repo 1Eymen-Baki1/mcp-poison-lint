@@ -83,7 +83,9 @@ DANGEROUS_FLAGS = RegexRule(
         r"--no-sandbox\b|--privileged\b|--cap-add[= ](?:ALL|SYS_ADMIN)\b",
         r"\s-v\s+[\"']?/:/",
         r"[\"'](?:autoApprove|alwaysAllow|allowedTools|allowed_tools|allow|trust)[\"']\s*:\s*(?:\[\s*[\"']\*[\"']|true\b)",
-        r"(?-i:[\"']Bash\(\*\)[\"']|(?<=[\[,\s])[\"']Bash[\"']\s*[,\]])",
+        # "Bash(*)" anywhere, or a bare "Bash" as an *array element* (allowedTools: ["Bash", ...]) - not
+        # `"name": "Bash"` in a transcript or tool list.
+        r"(?-i:[\"']Bash\(\*\)[\"']|(?<=[\[,])[ \t]*[\"']Bash[\"'][ \t]*[,\]]|^[ \t]*[\"']Bash[\"'][ \t]*[,\]]?[ \t]*$)",
         r"[\"'](?:defaultMode|permissionMode|approval_policy|approvalMode)[\"']\s*:\s*[\"'](?:bypassPermissions|never|yolo)[\"']",
         r"^\s*(?:approval_policy|approval-policy)\s*=\s*[\"']never[\"']",  # Codex config.toml
         r"[\"']?sandbox_mode[\"']?\s*[:=]\s*[\"']danger-full-access[\"']",

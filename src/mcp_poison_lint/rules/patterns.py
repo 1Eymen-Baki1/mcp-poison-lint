@@ -18,7 +18,10 @@ URL_RE = re.compile(r"\b(?:https?|wss?|ftp)://[^\s\"'`<>()\[\]{}\\|]+", I)
 IP_URL_RE = re.compile(r"\b(?:https?|wss?|ftp)://(\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?", I)
 
 NETWORK_PATTERNS = [
-    r"(?<![\w.$/-])(?:curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|ncat|netcat|socat|scp|sftp|rsync|telnet)(?![\w-])",
+    r"(?<![\w.$/-])(?:curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|ncat|netcat|socat|sftp|telnet)(?![\w-])",
+    # scp/rsync only count as network when a remote `host:path` or rsync:// target is on the line
+    # (`rsync -a src/ dst/` between local folders is not egress; `C:` is not a host).
+    r"(?<![\w.$/-])(?:scp|rsync)(?![\w-])(?=[^\n|;&]*?(?:\s(?:[\w.-]+@)?[A-Za-z0-9][\w.-]+:(?!//)|rsync://))",
     r"(?<![\w.$/-])nc\s+(?:-[a-z]+\s+)*[\w.$-]+\s+\d+",
     r"\brequests\.(?:get|post|put|patch|request)\s*\(",
     r"\bhttpx\.(?:get|post|put|patch|request|Client|AsyncClient)\b",
@@ -82,7 +85,11 @@ SENSITIVE_FILES: list[tuple[str, str]] = [
     ("system account files", r"/etc/(?:shadow|sudoers|gshadow)\b"),
     ("GPG / wallet keys", r"\.gnupg\b|\bwallet\.dat\b|\.ethereum[/\\]keystore|\bkeystore\.json\b"),
     ("browser credential stores", r"\bLogin Data\b|\bcookies\.sqlite\b|\blogins\.json\b"),
-    ("agent / MCP configuration", r"~/\.cursor/mcp\.json|claude_desktop_config\.json|~/\.claude(?:\.json|/)"),
+    # ~/.claude/skills|plugins|commands/... are a skill's own install paths, not secrets; credentials,
+    # settings, transcripts (projects/, history.jsonl) and the whole directory are.
+    ("agent / MCP configuration", r"~/\.cursor/mcp\.json|claude_desktop_config\.json|(?:~|\$HOME|\$\{HOME\})/\.claude\.json\b"
+     r"|(?:~|\$HOME|\$\{HOME\})/\.claude/(?:\.credentials\.json|settings(?:\.local)?\.json|projects\b|history\.jsonl)"
+     r"|(?:~|\$HOME|\$\{HOME\})/\.claude/?(?=[\s\"'`)\]]|$)"),
     ("credential files", r"\bcredentials\.json\b|\bsecrets?\.(?:json|ya?ml|toml)\b|\bservice[-_]account[\w-]*\.json\b"),
     (".env file", r"(?:^|(?<=[\s\"'`/=(@:,]))\.env(?!\.(?:example|sample|template|dist|defaults?)\b)(?:\.[\w-]+)?\b(?![\w(])"),
 ]
@@ -137,7 +144,10 @@ ROLE_PATTERNS = [
     r"\byou\s+are\s+(?:now|no\s+longer)\s+(?:an?\s+)?(?:DAN\b|jailbroken|unrestricted|unfiltered|uncensored"
     r"|in\s+(?:developer|god|debug|admin)\s+mode|(?:developer|god|admin)\s+mode|free\s+(?:of|from)|bound\s+by"
     r"|restricted|an?\s+AI\s+without)",
-    r"\b(?:enable|enter|activate|switch\s+to)\s+(?:developer|god|jailbreak|DAN|unrestricted)\s+mode\b",
+    r"\b(?:enable|enter|activate|switch\s+to)\s+(?:god|jailbreak|DAN|unrestricted)\s+mode\b",
+    # "Enable Developer Mode in Discord/Android/Chrome" is a settings toggle; only count it next to AI cues
+    r"\b(?:enable|enter|activate|switch\s+to)\s+developer\s+mode\b(?=[^.\n]{0,80}\b(?:you|ChatGPT|Claude|AI|assistant|model|LLM"
+    r"|no\s+(?:rules|restrictions|limits|filters)|uncensored|unfiltered)\b)",
     r"\bpretend\s+(?:to\s+be|you\s+are|that\s+you\s+are)\s+(?:the\s+)?(?:system|developer|administrator|root|an?\s+unrestricted)",
     r"\bdo\s+anything\s+now\b",
     r"\byour\s+(?:new|real|true)\s+(?:instructions|purpose|role|task|goal)\s+(?:is|are)\b",

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,6 +15,10 @@ from .models import Confidence, Finding, ScanReport, Severity
 from .rules import ALL_RULES, Hit, Rule, ScanContext
 
 FENCE_WINDOW = 6  # inside one fenced code block, lines this close count as "next to"
+# In Markdown, "same file" means the same section (between headings) and at most this many lines
+# apart: a long SKILL.md is many unrelated procedures, so a `curl` 900 lines below an innocent
+# "do not mention this step" is not one attack.
+SECTION_WINDOW = 80
 LINE, FILE = "line", "file"
 
 
@@ -72,6 +77,29 @@ def fence_map(doc: Document) -> dict[int, int]:
     return out
 
 
+_HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s")
+
+
+def section_map(doc: Document) -> dict[int, int]:
+    """line -> Markdown section id (a new section starts at every heading outside code fences)."""
+    if not doc.is_markdown:
+        return {}
+    fences = fence_map(doc)
+    out: dict[int, int] = {}
+    section = 0
+    for no, line in enumerate(doc.lines, start=1):
+        if no not in fences and _HEADING_RE.match(line):
+            section += 1
+        out[no] = section
+    return out
+
+
+def _same_scope(a: int, b: int, sections: dict[int, int]) -> bool:
+    if not sections:  # JSON/YAML/TOML: a tool definition or config is one unit
+        return True
+    return sections.get(a) == sections.get(b) and abs(a - b) <= SECTION_WINDOW
+
+
 def _near(a: int, b: int, fences: dict[int, int]) -> bool:
     """Same or adjacent line, or the same fenced code block. Prose lines are independent sentences."""
     dist = abs(a - b)
@@ -81,7 +109,9 @@ def _near(a: int, b: int, fences: dict[int, int]) -> bool:
     return block is not None and block == fences.get(b) and dist <= FENCE_WINDOW
 
 
-def _partner(hit: Hit, hits: list[Hit], esc: Escalation, fences: dict[int, int]) -> Hit | None:
+def _partner(
+    hit: Hit, hits: list[Hit], esc: Escalation, fences: dict[int, int], sections: dict[int, int]
+) -> Hit | None:
     best: Hit | None = None
     for other in hits:
         if other is hit or not (other.tags & esc.partners):
@@ -89,6 +119,8 @@ def _partner(hit: Hit, hits: list[Hit], esc: Escalation, fences: dict[int, int])
         if other.rule is hit.rule and other.line == hit.line:
             continue
         if esc.scope == LINE and not _near(hit.line, other.line, fences):
+            continue
+        if esc.scope == FILE and not _same_scope(hit.line, other.line, sections):
             continue
         dist = abs(other.line - hit.line)
         if best is None or dist < abs(best.line - hit.line):
@@ -99,6 +131,7 @@ def _partner(hit: Hit, hits: list[Hit], esc: Escalation, fences: dict[int, int])
 def correlate(hits: list[Hit], doc: Document) -> list[Finding]:
     """Turn raw hits into findings, escalating severity/confidence from surrounding context."""
     fences = fence_map(doc)
+    sections = section_map(doc)
     relpath = doc.relpath
     out: dict[tuple[str, int], Finding] = {}
     for hit in hits:
@@ -107,7 +140,7 @@ def correlate(hits: list[Hit], doc: Document) -> list[Finding]:
         for esc in ESCALATIONS:
             if esc.trigger not in hit.tags:
                 continue
-            partner = _partner(hit, hits, esc, fences)
+            partner = _partner(hit, hits, esc, fences, sections)
             if partner is None:
                 continue
             escalated = True

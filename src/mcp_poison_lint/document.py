@@ -65,6 +65,12 @@ class Document:
         idx = bisect.bisect_right(self._starts, offset) - 1
         return idx + 1, offset - self._starts[idx] + 1
 
+    def line_start(self, line: int) -> int:
+        """Character offset where 1-based ``line`` starts (len(text) past the last line)."""
+        if line < 1:
+            return 0
+        return self._starts[line - 1] if line <= len(self._starts) else len(self.text)
+
     def line_text(self, line: int) -> str:
         if 1 <= line <= len(self.lines):
             return self.lines[line - 1]
