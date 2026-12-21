@@ -25,7 +25,7 @@ mcp-lint scan ~/.cursor               # any file or directory
 - **Zero runtime dependencies.** Standard library only; PyYAML is an optional extra for structure-aware YAML checks ([details](#optional-yaml-support-pyyaml)).
 - **Nothing is executed or fetched.** No network, no API key, no LLM in the loop. Safe to run on hostile input.
 - **Low noise by design.** A lone `curl` or `requests.get` is never a finding. Severity comes from *combinations*: egress + secret file, hidden text + instruction, collector URL + concealment.
-- **CI-native.** `terminal`, `json`, `md` (PR comment) and `sarif` (GitHub Code Scanning) output, `--fail-on` exit codes, baselines.
+- **CI-native.** `terminal`, `json`, `md` (PR comment), `sarif` (GitHub Code Scanning) and `github` (PR annotations) output, `--fail-on` exit codes, baselines.
 
 ## What a poisoned tool looks like
 
@@ -197,7 +197,7 @@ Scanned **1** file(s) · **6** finding(s) · 🔴 critical: 4 · 🟠 high: 2 ·
 ## Usage
 
 ```text
-mcp-lint scan [PATH] [--format terminal|json|md|sarif] [--fail-on low|medium|high|critical]
+mcp-lint scan [PATH] [--format terminal|json|md|sarif|github] [--fail-on low|medium|high|critical]
                      [--config FILE] [--baseline FILE] [-o FILE] [--min-severity LEVEL] [--no-color]
 mcp-lint init-config [--path .mcp-lint.toml] [--force]
 mcp-lint rules
@@ -361,8 +361,12 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install mcp-poison-lint
 
-      # Fail the PR on high/critical and put a readable report in the job summary
-      - run: mcp-lint scan . --format md -o mcp-lint.md --fail-on high
+      # Fail the PR on high/critical and annotate the offending lines in the diff
+      - run: mcp-lint scan . --format github --fail-on high
+
+      # A readable report in the job summary
+      - if: always()
+        run: mcp-lint scan . --format md -o mcp-lint.md --fail-on low || true
       - if: always()
         run: cat mcp-lint.md >> "$GITHUB_STEP_SUMMARY"
 
@@ -375,6 +379,8 @@ jobs:
           sarif_file: mcp-lint.sarif
           category: mcp-poison-lint
 ```
+
+`--format github` prints [workflow commands](https://docs.github.com/actions/reference/workflow-commands-for-github-actions) (`::error file=...,line=...::...`), so findings show up on the changed lines without Code Scanning, which on private repositories requires GitHub Advanced Security. GitHub displays at most 10 errors and 10 warnings per step (50 per job); the full list stays in the log and the SARIF upload. Scanned text is escaped, so a poisoned file cannot smuggle its own `::add-mask::` or `::stop-commands::` into the log.
 
 To post the Markdown report as a PR comment, feed `mcp-lint.md` to an action such as `marocchino/sticky-pull-request-comment` (`path: mcp-lint.md`).
 
