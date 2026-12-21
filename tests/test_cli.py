@@ -500,3 +500,10 @@ def test_explain_describes_a_rule(run, rule_id):
 def test_explain_unknown_rule_is_a_usage_error(run):
     code, out, err = run("explain", "MPL-XXX-999")
     assert code == 2 and out == "" and "unknown rule" in err
+
+
+def test_terminal_report_points_to_explain_only_with_findings(run):
+    _, out, _ = run("scan", POISONED, "--no-color")
+    assert "Run `mcp-lint explain MPL-" in out
+    _, out, _ = run("scan", CLEAN, "--no-color")
+    assert "explain" not in out

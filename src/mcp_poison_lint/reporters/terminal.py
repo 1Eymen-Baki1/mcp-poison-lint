@@ -52,6 +52,8 @@ def render(report: ScanReport, color: bool = False) -> str:
                 out.append(f"    context   {safe(note)}")
             out.append(f"    fix       {safe(f.remediation)}")
             out.append("")
+        out.append(c(f"Run `mcp-lint explain {findings[0].rule_id}` for what a rule looks for.", "1"))
+        out.append("")
 
     for item in report.skipped:
         out.append(c(f"skipped: {safe(item)}", "33"))

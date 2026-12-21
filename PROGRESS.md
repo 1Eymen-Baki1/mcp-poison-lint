@@ -1,5 +1,5 @@
 # Progress
 
-- **Done (last round):** `mcp-lint explain RULE` prints what a rule finds and how to fix it.
-- **Next:** point to `mcp-lint explain` at the end of the terminal report when there are findings.
+- **Done (last round):** the terminal report ends with a pointer to `mcp-lint explain RULE` when there are findings.
 - **Next:** `mcp-lint rules --format json` for scripts and editor integrations.
+- **Next:** suggest the closest rule id when `mcp-lint explain` gets an unknown one.

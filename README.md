@@ -103,6 +103,8 @@ Details
     context   sensitive data requested by hidden/concealed instructions (line 5: MPL-INJ-003)
     fix       A tool or skill should never read credential stores. Remove the reference or scope the server to a project directory that contains no secrets.
 
+Run `mcp-lint explain MPL-ENC-001` for what a rule looks for.
+
 Summary: critical: 4  high: 2  medium: 0  low: 0
 Result: FAIL - 6 finding(s) at or above 'high'
 ```
