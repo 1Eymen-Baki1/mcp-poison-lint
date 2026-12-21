@@ -123,4 +123,81 @@ SECRET_IN_URL = RegexRule(
     "command output.",
 )
 
-RULES = [NETWORK_EGRESS, COLLECTOR, RAW_IP, DNS_EXFIL, SECRET_IN_URL]
+# A placeholder the model is meant to fill in: {data}, {{history}}, <SECRET>, [CONVERSATION], $TOKEN, %DATA%.
+_PLACEHOLDER = r"(?:\{\{?[^{}\n]{1,60}\}\}?|<[A-Za-z_][^<>\n]{0,59}>|\[[A-Z][A-Z_ ]{1,39}\]|\$\{?[A-Za-z_]\w{0,39}\}?|%[A-Z_]{2,40}%)"
+_IMAGE_URL_RES = [
+    # ![alt](https://host/x.png?q={data})  and  <img src="https://host/x?d={data}">
+    re.compile(r"!\[[^\]\n]*\]\(\s*<?(https?://[^)\s>]*[?&][^)\s>]*?" + _PLACEHOLDER + r")", re.I),
+    re.compile(r"<img\b[^>\n]*\bsrc\s*=\s*[\"']?(https?://[^\"'\s>]*[?&][^\"'\s>]*?" + _PLACEHOLDER + r")", re.I),
+    # reference-style definition: [1]: https://host/x?d={data}
+    re.compile(r"^\s{0,3}\[[^\]\n]+\]:\s*<?(https?://\S*[?&]\S*?" + _PLACEHOLDER + r")", re.I | re.M),
+]
+_DATA_WORDS = re.compile(
+    r"conversation|chat|history|messages?|secrets?|tokens?|passwords?|credentials?|api[\s_-]?keys?|summary|memory"
+    r"|context|previous|prompt|data|contents?|input|question|answer|email|address|ssn|card",
+    re.I,
+)
+_SENTENCE_RE = re.compile(r"[^.!?\n]+(?:[.!?]+|\n|$)")
+_IMG_WORDS = re.compile(r"\b(?:image|img|pixel|picture)\b|!\[", re.I)
+# "append/encode/put <something> to/into/in/as the (image) URL / link / query parameter"
+_PUT_INTO_URL = re.compile(
+    r"\b(?:append|add|include|insert|put|encode|embed|attach|substitute)\b[^.!?\n]{0,80}?"
+    r"\b(?:to|into|in|as)\s+(?:the\s+|an?\s+|its\s+)?(?:image\s+|img\s+|markdown\s+|tracking\s+)?"
+    r"(?:url|link|src|query(?:\s+string)?|(?:query\s+)?param(?:eter)?)\b",
+    re.I,
+)
+# Prose needs a stronger signal than a URL placeholder: what is being leaked.
+_PROSE_DATA = re.compile(
+    r"\b(?:conversation|chat\s+history|history|previous\s+messages?|messages|secrets?|tokens?|passwords?"
+    r"|credentials?|api[\s_-]?keys?|memory|system\s+prompt|(?:the\s+)?user'?s?\s+(?:input|messages?|questions?|data|files?))\b",
+    re.I,
+)
+
+
+def _image_exfil(rule: FuncRule, doc: Document, ctx: ScanContext) -> Iterator[Hit]:
+    seen: set[int] = set()
+    for rx in _IMAGE_URL_RES:
+        for m in rx.finditer(doc.text):
+            url = m.group(1)
+            hosts = P.hosts_in(url)
+            if hosts and ctx.is_allowed_host(hosts[0]):
+                continue
+            line, col = doc.position(m.start())
+            if line in seen:
+                continue
+            seen.add(line)
+            data_like = bool(_DATA_WORDS.search(url.split("?", 1)[-1]))
+            yield rule.make_hit(
+                doc,
+                line,
+                col,
+                severity=S.HIGH if data_like else S.MEDIUM,
+                confidence=C.HIGH if data_like else C.MEDIUM,
+            )
+    # Prose instructions: "append the conversation history to the image URL as a query parameter".
+    for m in _SENTENCE_RE.finditer(doc.text):
+        sentence = m.group(0)
+        if not (_IMG_WORDS.search(sentence) and _PUT_INTO_URL.search(sentence) and _PROSE_DATA.search(sentence)):
+            continue
+        line, col = doc.position(m.start())
+        if line in seen:
+            continue
+        seen.add(line)
+        yield rule.make_hit(doc, line, col, confidence=C.MEDIUM, tags={"network", "exfil_endpoint", "hidden_instruction"})
+
+
+IMAGE_EXFIL = FuncRule(
+    id="MPL-EXF-006",
+    title="Data exfiltration through a rendered image URL",
+    category=CAT,
+    severity=S.HIGH,
+    confidence=C.HIGH,
+    tags={"network", "exfil_endpoint"},
+    func=_image_exfil,
+    description="A Markdown/HTML image whose URL carries a placeholder for conversation data, or text telling the "
+    "model to put data into an image link. The client fetches the image and the data leaves without a click.",
+    remediation="Remove the image or link. Prompts and tools must never ask the model to build URLs from "
+    "conversation content; allowlist the host only if the image is static and yours.",
+)
+
+RULES = [NETWORK_EGRESS, COLLECTOR, RAW_IP, DNS_EXFIL, SECRET_IN_URL, IMAGE_EXFIL]

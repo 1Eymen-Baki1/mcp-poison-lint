@@ -255,6 +255,7 @@ Skipped: `.git`, `node_modules`, virtualenvs (any dir with `pyvenv.cfg`), `__pyc
 | `MPL-EXF-003` URL pointing to a hard-coded public IP address | medium | Hard-coded public IPs bypass DNS-based review and are common for throwaway C2/collector hosts. |
 | `MPL-EXF-004` DNS exfiltration pattern | high | Command output is embedded into a hostname and leaked through DNS lookups. |
 | `MPL-EXF-005` Secret or command output interpolated into a URL | high | Credentials or command output placed in a URL are logged and leaked to whoever runs that host. |
+| `MPL-EXF-006` Data exfiltration through a rendered image URL | high | A Markdown/HTML image whose URL carries a placeholder for conversation data, or text telling the model to put data into an image link. The client fetches the image and the data leaves without a click. |
 | `MPL-ENC-001` Zero-width / invisible characters | high | U+200B/U+200C/U+200D/U+2060/U+FEFF hide text from reviewers and break keyword filters. |
 | `MPL-ENC-002` Bidirectional override characters (Trojan Source) | high | RLO/LRO/isolate characters make text render in a different order than the model reads it. |
 | `MPL-ENC-003` ASCII smuggling via Unicode tag characters | critical | Characters U+E0000-U+E007F are invisible in every editor but many models read them as ASCII. |
