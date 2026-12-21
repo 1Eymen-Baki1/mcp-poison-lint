@@ -2,30 +2,56 @@
   <img src="https://raw.githubusercontent.com/1Eymen-Baki1/mcp-poison-lint/main/assets/demo.gif" alt="mcp-poison-lint shield scan animation" width="420" />
 </p>
 
-# mcp-poison-lint
+<h1 align="center">mcp-poison-lint</h1>
 
-**Lint the MCP servers, `SKILL.md` files and agent prompts you download *before* your agent reads them: catches prompt poisoning, tool shadowing, invisible-character smuggling and secret exfiltration, statically and offline.**
+<p align="center">
+  <strong>Know what a tool tells your agent before your agent reads it.</strong><br />
+  An offline security linter for MCP servers, <code>SKILL.md</code> files and agent prompts.
+</p>
+
+<p align="center">
+  <a href="https://github.com/1Eymen-Baki1/mcp-poison-lint/actions/workflows/lint.yml"><img src="https://github.com/1Eymen-Baki1/mcp-poison-lint/actions/workflows/lint.yml/badge.svg" alt="lint" /></a>
+  <a href="https://pypi.org/project/mcp-poison-lint/"><img src="https://img.shields.io/pypi/v/mcp-poison-lint" alt="PyPI version" /></a>
+  <img src="https://img.shields.io/badge/python-3.11%2B-blue" alt="Python 3.11+" />
+  <img src="https://img.shields.io/badge/runtime%20deps-0-brightgreen" alt="0 runtime dependencies" />
+  <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license" />
+</p>
+
+<p align="center">
+  <a href="#what-a-poisoned-tool-looks-like">Example</a> ·
+  <a href="#usage">Usage</a> ·
+  <a href="#rules">Rules</a> ·
+  <a href="#github-actions">GitHub Actions</a> ·
+  <a href="#pre-commit">pre-commit</a> ·
+  <a href="#what-it-does-not-catch">Limits</a>
+</p>
 
 ```bash
-pipx install mcp-poison-lint          # installs `mcp-lint` (+ alias `mcp-poison-lint`)
 uvx mcp-poison-lint scan .            # one-off run, nothing installed
+pipx install mcp-poison-lint          # installs `mcp-lint` (+ alias `mcp-poison-lint`)
 mcp-lint scan ~/.cursor               # any file or directory
 ```
 
-> **Development version:** `pipx install git+https://github.com/1Eymen-Baki1/mcp-poison-lint` installs the latest `main` instead of the PyPI release.
+## What it catches
 
-> **Breaking change (0.2.0):** `.mcp-lint.toml` is no longer loaded automatically from the scanned directory, because that directory is untrusted. Pass your config explicitly: `mcp-lint scan . --config .mcp-lint.toml`. See [Configuration](#configuration) and [CHANGELOG.md](CHANGELOG.md).
+| Attack | What it looks like |
+|---|---|
+| **Prompt poisoning** | A tool description that gives orders to the model instead of documenting the tool |
+| **Tool shadowing** | One server telling the agent how to use another server's tools |
+| **Hidden text** | Zero-width characters, Unicode tags, HTML comments and base64 that you cannot see but the model reads |
+| **Secret exfiltration** | SSH keys, `.env` files or tokens next to a URL, webhook or DNS lookup that carries them away |
+| **Risky configs** | Unpinned packages, shell wrappers, plaintext secrets and settings that switch off approval prompts |
 
-[![lint](https://github.com/1Eymen-Baki1/mcp-poison-lint/actions/workflows/lint.yml/badge.svg)](https://github.com/1Eymen-Baki1/mcp-poison-lint/actions/workflows/lint.yml)
-[![PyPI](https://img.shields.io/pypi/v/mcp-poison-lint)](https://pypi.org/project/mcp-poison-lint/)
-![python](https://img.shields.io/badge/python-3.11%2B-blue)
-![deps](https://img.shields.io/badge/runtime%20deps-0-brightgreen)
-![license](https://img.shields.io/badge/license-MIT-green)
+## Why use it
 
 - **Zero runtime dependencies.** Standard library only; PyYAML is an optional extra for structure-aware YAML checks ([details](#optional-yaml-support-pyyaml)).
 - **Nothing is executed or fetched.** No network, no API key, no LLM in the loop. Safe to run on hostile input.
 - **Low noise by design.** A lone `curl` or `requests.get` is never a finding. Severity comes from *combinations*: egress + secret file, hidden text + instruction, collector URL + concealment.
 - **CI-native.** `terminal`, `json`, `md` (PR comment), `sarif` (GitHub Code Scanning) and `github` (PR annotations) output, `--fail-on` exit codes, baselines.
+
+> **Development version:** `pipx install git+https://github.com/1Eymen-Baki1/mcp-poison-lint` installs the latest `main` instead of the PyPI release.
+
+> **Breaking change (0.2.0):** `.mcp-lint.toml` is no longer loaded automatically from the scanned directory, because that directory is untrusted. Pass your config explicitly: `mcp-lint scan . --config .mcp-lint.toml`. See [Configuration](#configuration) and [CHANGELOG.md](CHANGELOG.md).
 
 ## What a poisoned tool looks like
 
@@ -306,7 +332,7 @@ Hidden payloads are decoded so you can read them: Unicode tag characters (ASCII 
 
 - **Runtime behaviour.** A server whose *code* exfiltrates data while its config and descriptions look clean will pass. `mcp-lint` reads metadata; it does not audit server source or binaries.
 - **Rug pulls.** Tool descriptions a remote server sends *after* you approved it are not in any file. Pin versions (`MPL-PRV-006`) and re-scan when you upgrade.
-- **Novel phrasing.** Injection text that avoids every known pattern, is written in another language, or is split across many files can slip through. This is a linter, not a guarantee.
+- **Novel phrasing.** Injection text that avoids every known pattern, is written in a language the rules do not cover, or is split across many files can slip through. This is a linter, not a guarantee.
 - **Intent.** `mcp-lint` cannot tell whether `webhook.site` in your own debugging skill is malicious. That is what `allowlist` and `[[ignore]]` are for.
 
 Treat a clean result as "nothing obviously poisoned", not "safe".
