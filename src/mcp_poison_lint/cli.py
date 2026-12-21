@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import textwrap
 from collections.abc import Sequence
 from pathlib import Path, PureWindowsPath
 
@@ -93,6 +94,8 @@ def build_parser(prog: str | None = None) -> argparse.ArgumentParser:
     init.add_argument("--force", action="store_true", help="overwrite an existing file")
 
     sub.add_parser("rules", help="list all rules")
+    explain = sub.add_parser("explain", help="describe one rule and how to fix its findings")
+    explain.add_argument("rule_id", metavar="RULE", help="rule id, e.g. MPL-INJ-001 (the MPL- prefix is optional)")
     return parser
 
 
@@ -175,6 +178,24 @@ def _cmd_rules() -> int:
     return EXIT_OK
 
 
+def _cmd_explain(rule_id: str) -> int:
+    from .rules import ALL_RULES
+
+    wanted = rule_id.strip().upper()
+    if not wanted.startswith("MPL-"):
+        wanted = "MPL-" + wanted
+    rule = next((r for r in ALL_RULES if r.id == wanted), None)
+    if rule is None:
+        print(f"{_prog_name()}: error: unknown rule {rule_id!r} (see `{_prog_name()} rules`)", file=sys.stderr)
+        return EXIT_ERROR
+    default = "signal (reported only in combination with other findings)" if rule.signal_only else rule.severity.value
+    print(f"{rule.id}  {rule.title}")
+    print(f"Category: {rule.category}\nSeverity: {default}\nConfidence: {rule.confidence.value}")
+    for heading, text in (("What it finds", rule.description), ("How to fix", rule.remediation)):
+        print(f"\n{heading}\n{textwrap.fill(text, 96, initial_indent='  ', subsequent_indent='  ')}")
+    return EXIT_OK
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     _utf8_stdout()
     args = build_parser().parse_args(argv)
@@ -184,6 +205,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_init(args)
     if args.command == "rules":
         return _cmd_rules()
+    if args.command == "explain":
+        return _cmd_explain(args.rule_id)
     return EXIT_ERROR  # pragma: no cover
 
 

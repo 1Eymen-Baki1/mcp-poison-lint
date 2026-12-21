@@ -201,6 +201,7 @@ mcp-lint scan [PATH] [--format terminal|json|md|sarif|github] [--fail-on low|med
                      [--config FILE] [--baseline FILE] [-o FILE] [--min-severity LEVEL] [--no-color]
 mcp-lint init-config [--path .mcp-lint.toml] [--force]
 mcp-lint rules
+mcp-lint explain RULE  # what a rule finds and how to fix it, e.g. MPL-INJ-001
 mcp-lint --version     # also reports whether the optional PyYAML support is active
 ```
 

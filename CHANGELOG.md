@@ -24,6 +24,7 @@ All notable changes to this project are documented here. The format follows
   new description cues (tool preference, text addressed to the model, padding).
 - VS Code settings and Claude Code plugin manifests and hooks are scanned as agent settings.
 - `--format github`: findings as annotations on the PR diff.
+- `mcp-lint explain RULE` describes a rule and how to fix its findings.
 - A GitHub Action (`action.yml`) and a pre-commit hook (`.pre-commit-hooks.yaml`).
 
 ### Changed

@@ -487,3 +487,16 @@ def test_github_annotation_escaping():
 
     assert _data("50% done\nnext") == "50%25 done<U+000A>next"
     assert _prop("a:b,c") == "a%3Ab%2Cc"
+
+
+# --------------------------------------------------------------------------- explain
+@pytest.mark.parametrize("rule_id", ["MPL-INJ-001", "inj-001"])
+def test_explain_describes_a_rule(run, rule_id):
+    code, out, _ = run("explain", rule_id)
+    assert code == 0
+    assert out.startswith("MPL-INJ-001  ") and "What it finds" in out and "How to fix" in out
+
+
+def test_explain_unknown_rule_is_a_usage_error(run):
+    code, out, err = run("explain", "MPL-XXX-999")
+    assert code == 2 and out == "" and "unknown rule" in err
