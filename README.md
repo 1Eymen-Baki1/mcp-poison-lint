@@ -77,7 +77,7 @@ $ mcp-lint scan examples/poisoned_tool
 
 <!-- example-terminal:start -->
 ```text
-mcp-poison-lint 0.2.0  target: examples/poisoned_tool
+mcp-poison-lint 0.3.0  target: examples/poisoned_tool
 Scanned 1 file(s) | 6 finding(s) | 0 suppressed | 0 baselined
 
   SEVERITY  CONF    RULE         LOCATION      TITLE
@@ -216,7 +216,7 @@ Scanned **1** file(s) · **6** finding(s) · 🔴 critical: 4 · 🟠 high: 2 ·
 
 </details>
 
-<sub>mcp-poison-lint 0.2.0 · static analysis only, nothing was executed</sub>
+<sub>mcp-poison-lint 0.3.0 · static analysis only, nothing was executed</sub>
 ```
 <!-- example-md:end -->
 
