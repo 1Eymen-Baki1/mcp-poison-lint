@@ -516,3 +516,10 @@ def test_rules_json_lists_every_rule(run):
     rules = json.loads(out)
     assert code == 0 and [r["id"] for r in rules] == [r.id for r in ALL_RULES]
     assert all(r["description"] and r["remediation"] and r["severity"] for r in rules)
+
+
+def test_explain_suggests_the_closest_rule(run):
+    code, _, err = run("explain", "MPL-IJN-001")
+    assert code == 2 and "did you mean MPL-INJ-001?" in err
+    _, _, err = run("explain", "banana")
+    assert "did you mean" not in err and "rules`" in err

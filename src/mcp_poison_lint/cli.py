@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import os
 import sys
@@ -204,7 +205,9 @@ def _cmd_explain(rule_id: str) -> int:
         wanted = "MPL-" + wanted
     rule = next((r for r in ALL_RULES if r.id == wanted), None)
     if rule is None:
-        print(f"{_prog_name()}: error: unknown rule {rule_id!r} (see `{_prog_name()} rules`)", file=sys.stderr)
+        close = difflib.get_close_matches(wanted, [r.id for r in ALL_RULES], n=1, cutoff=0.8)
+        hint = f"did you mean {close[0]}?" if close else f"see `{_prog_name()} rules`"
+        print(f"{_prog_name()}: error: unknown rule {rule_id!r} ({hint})", file=sys.stderr)
         return EXIT_ERROR
     default = "signal (reported only in combination with other findings)" if rule.signal_only else rule.severity.value
     print(f"{rule.id}  {rule.title}")
