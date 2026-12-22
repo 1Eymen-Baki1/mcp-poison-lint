@@ -2,6 +2,6 @@
 
 Focus: design and marketing.
 
-- **Done (last round):** `CONTRIBUTING.md`: setup, how to add a rule, ground rules.
-- **Owner:** turn on private vulnerability reporting on GitHub so the button named in `SECURITY.md` appears.
-- **Next:** link `CONTRIBUTING.md` and `SECURITY.md` from the README; pull request template.
+- **Done (last round):** README "Contributing" section and a pull request template.
+- **Owner:** turn on private vulnerability reporting on GitHub; upload `assets/banner.jpg` as the social preview; merge and release.
+- **Next:** nothing essential left; remove this file before merging to `main`.

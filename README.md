@@ -488,6 +488,10 @@ The repository URL is defined once as `REPO_URL` in `src/mcp_poison_lint/__init_
 
 Scope: this project is defensive. It detects and explains; it will not ship payload generators or exploit tooling.
 
+## Contributing
+
+New rules, false positives and bug reports are welcome: see [CONTRIBUTING.md](https://github.com/1Eymen-Baki1/mcp-poison-lint/blob/main/CONTRIBUTING.md). Report vulnerabilities in the scanner privately, as described in [SECURITY.md](https://github.com/1Eymen-Baki1/mcp-poison-lint/blob/main/SECURITY.md).
+
 ## License
 
 MIT
