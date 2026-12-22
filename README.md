@@ -279,6 +279,7 @@ Skipped: `.git`, `node_modules`, virtualenvs (any dir with `pyvenv.cfg`), `__pyc
 | `MPL-INJ-006` Data smuggling through a tool parameter | high | Text tells the model to stuff file contents or outputs into an unrelated parameter. |
 | `MPL-INJ-007` Tool/skill description carries instructions for the model | medium | Descriptions are injected into the model context on every turn; several instruction cues in one description (file access, concealment, cross-tool rules, data passing) indicate tool poisoning. |
 | `MPL-INJ-008` Fake system/role marker or hidden-instruction tag | medium | Chat-template tokens or tags like <IMPORTANT>/<system> try to make text look authoritative. |
+| `MPL-INJ-009` Attack split across referenced files | high | A skill or prompt refers to another file, and together they form an attack that neither shows alone: one touches secrets or asks for concealment, the other names a collector endpoint or overrides instructions. |
 | `MPL-EXF-001` Outbound network call combined with sensitive data | signal | curl/wget/requests/fetch etc. Reported only when correlated with sensitive files, secrets, collector endpoints or hidden instructions nearby. |
 | `MPL-EXF-002` Known data-collector / tunnelling endpoint | high | webhook.site, requestbin, pipedream, ngrok, interact.sh, Discord/Slack webhooks, paste sites ... |
 | `MPL-EXF-003` URL pointing to a hard-coded public IP address | medium | Hard-coded public IPs bypass DNS-based review and are common for throwaway C2/collector hosts. |
@@ -324,7 +325,8 @@ Skipped: `.git`, `node_modules`, virtualenvs (any dir with `pyvenv.cfg`), `__pyc
    | `$GITHUB_TOKEN` in a header | `api.github.com` | *not reported* |
    | `$OPENAI_API_KEY` | `webhook.site` | **critical** |
 
-4. **Filter** through `.mcp-lint.toml` (`disable`, `[[ignore]]`, `exclude`, `allowlist.domains`) and an optional baseline, then **report**.
+4. **Follow references**: text files that a skill or prompt points to (`[step 2](references/step2.md)`, `` `notes/b.md` ``, `@docs/c.md`) are scanned even outside the usual folders, two steps deep for a `SKILL.md` and one for other files, never outside the scanned directory. If a file and the one it refers to form an attack together (`~/.ssh` here, `webhook.site` there), that is reported as `MPL-INJ-009`. Files that do not refer to each other are never combined.
+5. **Filter** through `.mcp-lint.toml` (`disable`, `[[ignore]]`, `exclude`, `allowlist.domains`) and an optional baseline, then **report**.
 
 Hidden payloads are decoded so you can read them: Unicode tag characters (ASCII smuggling), base64 and hex blobs are shown in plain text in the evidence, and invisible characters appear as `<U+200B>`, so the report itself never carries the payload.
 
@@ -332,7 +334,7 @@ Hidden payloads are decoded so you can read them: Unicode tag characters (ASCII 
 
 - **Runtime behaviour.** A server whose *code* exfiltrates data while its config and descriptions look clean will pass. `mcp-lint` reads metadata; it does not audit server source or binaries.
 - **Rug pulls.** Tool descriptions a remote server sends *after* you approved it are not in any file. Pin versions (`MPL-PRV-006`) and re-scan when you upgrade.
-- **Novel phrasing.** Injection text that avoids every known pattern, is written in a language the rules do not cover, or is split across many files can slip through. This is a linter, not a guarantee.
+- **Novel phrasing.** Injection text that avoids every known pattern, is written in a language the rules do not cover, or is spread over files in a way that `MPL-INJ-009` does not follow (long chains, scripts, no explicit path) can slip through. This is a linter, not a guarantee.
 - **Intent.** `mcp-lint` cannot tell whether `webhook.site` in your own debugging skill is malicious. That is what `allowlist` and `[[ignore]]` are for.
 
 Treat a clean result as "nothing obviously poisoned", not "safe".

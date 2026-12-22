@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `MPL-INJ-009` attack split across files: one file touches secrets or asks for concealment, a file it refers to
+  names a collector endpoint or overrides instructions.
+- Text files that a skill or prompt refers to are scanned even outside the usual folders, for example
+  `references/step2.md` when the skill folder itself is scanned. Expect more files and findings than before.
+
+### Fixed
+
+- `MPL-EXF-004` no longer mistakes the end of inline code (`` `dig +short example.com` ``) for command substitution.
+
 ## [0.3.0] - 2026-12-22
 
 ### Security

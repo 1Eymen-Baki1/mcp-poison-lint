@@ -104,7 +104,7 @@ DNS_EXFIL = RegexRule(
     confidence=C.HIGH,
     tags={"network", "exfil_endpoint"},
     patterns=[
-        r"\b(?:nslookup|dig|ping|drill|Resolve-DnsName)\b[^\n]{0,80}(?:\$\(|`)",
+        r"\b(?:nslookup|dig|ping|drill|Resolve-DnsName)\b[^\n]{0,80}?(?:\$\(|`[^`\n]{1,120}`\.[\w-])",  # `cmd`.host, not the end of inline code
         r"\$\([^)\n]{1,120}\)\.(?:[a-z0-9-]+\.)+[a-z]{2,}\b",
     ],
     description="Command output is embedded into a hostname and leaked through DNS lookups.",

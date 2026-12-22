@@ -137,7 +137,7 @@ def _is_venv(path: Path) -> bool:
     return (path / "pyvenv.cfg").is_file()
 
 
-def _is_link(path: Path) -> bool:
+def is_link(path: Path) -> bool:
     """Symlink or (Windows) directory junction. Junctions are not symlinks to os.walk."""
     try:
         return path.is_symlink() or bool(getattr(os.path, "isjunction", lambda _p: False)(path))
@@ -197,7 +197,7 @@ def discover(
             sub = current / d
             if is_excluded(rel_dir + d) or is_excluded(rel_dir + d + "/__probe__"):
                 continue
-            if _is_link(sub):
+            if is_link(sub):
                 skip(rel_dir + d + "/", "linked directory not followed")
                 continue
             if _is_venv(sub):

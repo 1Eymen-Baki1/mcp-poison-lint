@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
 from .config import Config
-from .discovery import discover
+from .crossfile import TAGS, FileScan, Ref, Signal, find_refs, follow, split_attacks
+from .discovery import DiscoveredFile, discover
 from .document import Document
 from .models import Confidence, Finding, ScanReport, Severity
 from .rules import ALL_RULES, Hit, Rule, ScanContext
+from .rules.base import snippet
 
 FENCE_WINDOW = 6  # inside one fenced code block, lines this close count as "next to"
 # In Markdown, "same file" means the same section (between headings) and at most this many lines
@@ -182,7 +184,7 @@ def load_document(path: Path, relpath: str, kind: str) -> Document | None:
     return Document(path, relpath, raw.decode("utf-8", "replace"), kind)
 
 
-def scan_document(doc: Document, ctx: ScanContext, rules: Iterable[Rule] = ALL_RULES) -> tuple[list[Finding], list[str]]:
+def _run_rules(doc: Document, ctx: ScanContext, rules: Iterable[Rule]) -> tuple[list[Hit], list[str]]:
     hits: list[Hit] = []
     errors: list[str] = []
     for rule in rules:
@@ -191,7 +193,46 @@ def scan_document(doc: Document, ctx: ScanContext, rules: Iterable[Rule] = ALL_R
                 hits.extend(rule.check(doc, ctx))
         except Exception as exc:  # noqa: BLE001 - one broken rule must not hide other findings
             errors.append(f"{doc.relpath}: rule {rule.id} failed: {type(exc).__name__}: {exc}")
+    return hits, errors
+
+
+def scan_document(doc: Document, ctx: ScanContext, rules: Iterable[Rule] = ALL_RULES) -> tuple[list[Finding], list[str]]:
+    hits, errors = _run_rules(doc, ctx, rules)
     return correlate(hits, doc), errors
+
+
+def scan_file(item: DiscoveredFile, ctx: ScanContext) -> FileScan | None:
+    doc = load_document(item.path, item.relpath, item.kind)
+    if doc is None:
+        return None
+    hits, errors = _run_rules(doc, ctx, ALL_RULES)
+    findings = correlate(hits, doc)
+    sections = section_map(doc)
+    refs, truncated = find_refs(doc)
+
+    reported = {(f.rule_id, f.line): f.severity for f in findings}
+    signals: dict[str, list[Signal]] = {}
+    for hit in sorted(hits, key=lambda h: h.line):
+        severity = reported.get((hit.rule.id, hit.line), hit.severity)
+        signal = Signal(item.relpath, hit.line, hit.rule.id, severity, sections.get(hit.line, 0))
+        for tag in hit.tags & TAGS:
+            signals.setdefault(tag, []).append(signal)
+    return FileScan(
+        relpath=item.relpath,
+        kind=item.kind,
+        findings=findings,
+        errors=errors,
+        signals=signals,
+        refs=[Ref(path, line, sections.get(line, 0), snippet(doc.line_text(line))) for path, line in refs],
+        refs_truncated=truncated,
+    )
+
+
+def _scan_files(items: Iterable[DiscoveredFile], ctx: ScanContext) -> Iterator[FileScan]:
+    for item in items:
+        scan = scan_file(item, ctx)
+        if scan is not None:
+            yield scan
 
 
 def load_baseline(path: Path) -> set[str]:
@@ -222,14 +263,17 @@ def scan_path(
     def on_skip(rel: str, reason: str) -> None:
         report.skipped.append(f"{rel}: {reason}")
 
-    for item in discover(target, config.is_excluded, config.max_file_size, on_skip):
-        doc = load_document(item.path, item.relpath, item.kind)
-        if doc is None:
-            continue
-        report.files_scanned.append(item.relpath)
-        findings, errors = scan_document(doc, ctx)
-        report.errors.extend(errors)
-        for f in findings:
+    items = discover(target, config.is_excluded, config.max_file_size, on_skip)
+    scans = {scan.relpath: scan for scan in _scan_files(items, ctx)}
+    split: list[Finding] = []
+    if target.is_dir():  # a single file was asked for: do not wander off to others
+        edges = follow(scans, target, config.is_excluded, config.max_file_size, on_skip, lambda new: _scan_files(new, ctx))
+        split = split_attacks(scans, edges)
+
+    for scan in scans.values():
+        report.files_scanned.append(scan.relpath)
+        report.errors.extend(scan.errors)
+        for f in [*scan.findings, *(s for s in split if s.file == scan.relpath)]:
             if f.severity < config.min_severity or config.is_ignored(f):
                 report.suppressed += 1
                 continue
