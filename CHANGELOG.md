@@ -12,6 +12,7 @@ All notable changes to this project are documented here. The format follows
   names a collector endpoint or overrides instructions.
 - Text files that a skill or prompt refers to are scanned even outside the usual folders, for example
   `references/step2.md` when the skill folder itself is scanned. Expect more files and findings than before.
+- Large scans use several processes. `--jobs N` sets how many, `--jobs 1` turns it off.
 
 ### Fixed
 

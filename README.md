@@ -226,7 +226,7 @@ Scanned **1** file(s) · **6** finding(s) · 🔴 critical: 4 · 🟠 high: 2 ·
 
 ```text
 mcp-lint scan [PATH] [--format terminal|json|md|sarif|github] [--fail-on low|medium|high|critical]
-                     [--config FILE] [--baseline FILE] [-o FILE] [--min-severity LEVEL] [--no-color]
+                     [--config FILE] [--baseline FILE] [-o FILE] [--min-severity LEVEL] [--no-color] [-j N]
 mcp-lint init-config [--path .mcp-lint.toml] [--force]
 mcp-lint rules [--format terminal|json]
 mcp-lint explain RULE  # what a rule finds and how to fix it, e.g. MPL-INJ-001

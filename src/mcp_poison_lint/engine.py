@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -13,6 +13,7 @@ from .crossfile import TAGS, FileScan, Ref, Signal, find_refs, follow, split_att
 from .discovery import DiscoveredFile, discover
 from .document import Document
 from .models import Confidence, Finding, ScanReport, Severity
+from .pool import Scanner
 from .rules import ALL_RULES, Hit, Rule, ScanContext
 from .rules.base import snippet
 
@@ -228,13 +229,6 @@ def scan_file(item: DiscoveredFile, ctx: ScanContext) -> FileScan | None:
     )
 
 
-def _scan_files(items: Iterable[DiscoveredFile], ctx: ScanContext) -> Iterator[FileScan]:
-    for item in items:
-        scan = scan_file(item, ctx)
-        if scan is not None:
-            yield scan
-
-
 def load_baseline(path: Path) -> set[str]:
     """Fingerprints from a previous `--format json` report (or a plain list / {"fingerprints": [...]})."""
     data = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -252,7 +246,13 @@ def scan_path(
     config: Config | None = None,
     baseline: set[str] | None = None,
     fail_on: Severity | None = None,
+    jobs: int = 1,
 ) -> ScanReport:
+    """Scan a file or directory.
+
+    ``jobs`` > 1 allows worker processes for large scans. A script that uses it needs the usual
+    ``if __name__ == "__main__":`` guard, which is why it is off by default here (the CLI turns it on).
+    """
     target = Path(target)
     if not target.exists():
         raise FileNotFoundError(f"path not found: {target}")
@@ -264,11 +264,12 @@ def scan_path(
         report.skipped.append(f"{rel}: {reason}")
 
     items = discover(target, config.is_excluded, config.max_file_size, on_skip)
-    scans = {scan.relpath: scan for scan in _scan_files(items, ctx)}
     split: list[Finding] = []
-    if target.is_dir():  # a single file was asked for: do not wander off to others
-        edges = follow(scans, target, config.is_excluded, config.max_file_size, on_skip, lambda new: _scan_files(new, ctx))
-        split = split_attacks(scans, edges)
+    with Scanner(scan_file, ctx, jobs) as scanner:
+        scans = {scan.relpath: scan for scan in scanner.scan(items)}
+        if target.is_dir():  # a single file was asked for: do not wander off to others
+            edges = follow(scans, target, config.is_excluded, config.max_file_size, on_skip, scanner.scan)
+            split = split_attacks(scans, edges)
 
     for scan in scans.values():
         report.files_scanned.append(scan.relpath)

@@ -15,6 +15,7 @@ from . import __version__
 from .config import TEMPLATE, Config, ConfigError
 from .engine import load_baseline, scan_path
 from .models import Severity
+from .pool import auto_jobs
 from .reporters import FORMATS, render
 
 SEVERITIES = [s.value for s in Severity]
@@ -66,6 +67,13 @@ def version_string() -> str:
     return f"mcp-poison-lint {__version__} (Python {sys.version.split()[0]}, PyYAML: {yaml})"
 
 
+def _jobs(value: str) -> int:
+    jobs = int(value)
+    if not 0 <= jobs <= 61:  # the Windows limit for process pools
+        raise argparse.ArgumentTypeError("must be between 0 and 61")
+    return jobs
+
+
 def build_parser(prog: str | None = None) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog=prog or _prog_name(),
@@ -90,6 +98,7 @@ def build_parser(prog: str | None = None) -> argparse.ArgumentParser:
     scan.add_argument("-o", "--output", type=Path, help="write the report to a file instead of stdout")
     scan.add_argument("--min-severity", choices=SEVERITIES, default=None, help="hide findings below this severity")
     scan.add_argument("--no-color", action="store_true", help="disable ANSI colours")
+    scan.add_argument("-j", "--jobs", type=_jobs, default=0, metavar="N", help="worker processes for large scans (default: automatic, 1: off)")
 
     init = sub.add_parser("init-config", help="write a commented .mcp-lint.toml")
     init.add_argument("--path", type=Path, default=Path(".mcp-lint.toml"), help="where to write (default: ./.mcp-lint.toml)")
@@ -127,7 +136,7 @@ def _cmd_scan(args: argparse.Namespace) -> int:
             print(f"{_prog_name()}: error: cannot load baseline {args.baseline}: {exc}", file=sys.stderr)
             return EXIT_ERROR
 
-    report = scan_path(target, config=config, baseline=baseline, fail_on=fail_on)
+    report = scan_path(target, config=config, baseline=baseline, fail_on=fail_on, jobs=args.jobs or auto_jobs())
     if not args.config:
         untrusted = Config.find(root)
         if untrusted is not None:
