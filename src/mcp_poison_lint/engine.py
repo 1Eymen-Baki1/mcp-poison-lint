@@ -12,6 +12,7 @@ from .config import Config
 from .crossfile import TAGS, FileScan, Ref, Signal, find_refs, follow, split_attacks
 from .discovery import DiscoveredFile, discover
 from .document import Document
+from .lock import Lock, Pin, compare, pins_of
 from .models import Confidence, Finding, ScanReport, Severity
 from .pool import Scanner
 from .rules import ALL_RULES, Hit, Rule, ScanContext
@@ -226,6 +227,7 @@ def scan_file(item: DiscoveredFile, ctx: ScanContext) -> FileScan | None:
         signals=signals,
         refs=[Ref(path, line, sections.get(line, 0), snippet(doc.line_text(line))) for path, line in refs],
         refs_truncated=truncated,
+        pins=pins_of(doc) if ctx.pins else [],
     )
 
 
@@ -247,23 +249,29 @@ def scan_path(
     baseline: set[str] | None = None,
     fail_on: Severity | None = None,
     jobs: int = 1,
+    lock: Lock | None = None,
+    pins: dict[str, list[Pin]] | None = None,
+    own_files: Iterable[Path] = (),
 ) -> ScanReport:
     """Scan a file or directory.
 
     ``jobs`` > 1 allows worker processes for large scans. A script that uses it needs the usual
     ``if __name__ == "__main__":`` guard, which is why it is off by default here (the CLI turns it on).
+    ``lock`` reports everything that differs from it; ``pins``, if given, is filled with the current state.
+    ``own_files`` (the lock file itself) are never scanned.
     """
     target = Path(target)
     if not target.exists():
         raise FileNotFoundError(f"path not found: {target}")
     config = config or Config()
-    ctx = ScanContext(config.domains)
+    ctx = ScanContext(config.domains, pins=lock is not None or pins is not None)
+    own = {p.resolve() for p in own_files}
     report = ScanReport(target=target.as_posix(), fail_on=fail_on or config.fail_on)
 
     def on_skip(rel: str, reason: str) -> None:
         report.skipped.append(f"{rel}: {reason}")
 
-    items = discover(target, config.is_excluded, config.max_file_size, on_skip)
+    items = (i for i in discover(target, config.is_excluded, config.max_file_size, on_skip) if not own or i.path.resolve() not in own)
     split: list[Finding] = []
     with Scanner(scan_file, ctx, jobs) as scanner:
         scans = {scan.relpath: scan for scan in scanner.scan(items)}
@@ -274,7 +282,10 @@ def scan_path(
     for scan in scans.values():
         report.files_scanned.append(scan.relpath)
         report.errors.extend(scan.errors)
-        for f in [*scan.findings, *(s for s in split if s.file == scan.relpath)]:
+        if pins is not None:
+            pins[scan.relpath] = scan.pins
+        changed = compare(scan.relpath, scan.pins, lock) if lock is not None else []
+        for f in [*scan.findings, *(s for s in split if s.file == scan.relpath), *changed]:
             if f.severity < config.min_severity or config.is_ignored(f):
                 report.suppressed += 1
                 continue

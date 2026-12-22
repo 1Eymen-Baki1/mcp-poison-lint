@@ -21,6 +21,7 @@ from urllib.parse import unquote
 
 from .discovery import DiscoveredFile, SkipHandler, is_link
 from .document import Document
+from .lock import Pin
 from .models import Confidence, Finding, Severity
 from .rules.crossfile import SPLIT_ATTACK
 
@@ -75,6 +76,7 @@ class FileScan:
     signals: dict[str, list[Signal]] = field(default_factory=dict)  # tag -> matches, sorted by line
     refs: list[Ref] = field(default_factory=list)  # sorted by line
     refs_truncated: bool = False
+    pins: list[Pin] = field(default_factory=list)  # only when the scan context asks for them
 
 
 def _split_ref(raw: str) -> tuple[str, ...] | None:

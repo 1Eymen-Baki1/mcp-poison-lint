@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..document import Document
-from ..models import Confidence, Severity
+from ..models import Confidence, Finding, Severity
 
 # Scopes a rule can be limited to.
 ANY, MARKDOWN, STRUCTURED = "any", "markdown", "structured"
@@ -33,7 +33,8 @@ class Hit:
 class ScanContext:
     """Per-scan settings that rules may consult (allowlisted domains, ...)."""
 
-    def __init__(self, allow_domains: Iterable[str] = ()) -> None:
+    def __init__(self, allow_domains: Iterable[str] = (), pins: bool = False) -> None:
+        self.pins = pins  # also collect what `mcp-lint pin` / `scan --lock` need
         self.allow_domains = tuple(d.lower().strip().lstrip(".") for d in allow_domains if d.strip())
 
     def is_allowed_host(self, host: str) -> bool:
@@ -140,6 +141,38 @@ class Rule:
             tags=frozenset(tags) if tags is not None else self.tags,
             title=visible(title or self.title),
             notes=[visible(n) for n in notes or ()],
+        )
+
+
+class ReportedRule(Rule):
+    """Registered like any rule (list, explain, disable), but reported by the engine, not by matching a file."""
+
+    def applies(self, doc: Document) -> bool:
+        return False
+
+    def check(self, doc: Document, ctx: ScanContext) -> Iterable[Hit]:
+        return ()
+
+    def finding(
+        self,
+        file: str,
+        line: int,
+        evidence: str,
+        severity: Severity | None = None,
+        confidence: Confidence | None = None,
+        context: Iterable[str] = (),
+    ) -> Finding:
+        return Finding(
+            rule_id=self.id,
+            title=self.title,
+            severity=severity or self.severity,
+            confidence=confidence or self.confidence,
+            file=file,
+            line=line,
+            evidence=visible(evidence),
+            remediation=self.remediation,
+            category=self.category,
+            context=list(context),
         )
 
 

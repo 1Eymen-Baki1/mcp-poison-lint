@@ -227,6 +227,8 @@ Scanned **1** file(s) · **6** finding(s) · 🔴 critical: 4 · 🟠 high: 2 ·
 ```text
 mcp-lint scan [PATH] [--format terminal|json|md|sarif|github] [--fail-on low|medium|high|critical]
                      [--config FILE] [--baseline FILE] [-o FILE] [--min-severity LEVEL] [--no-color] [-j N]
+                     [--lock FILE]
+mcp-lint pin [PATH] [-o mcp-lint.lock.json] [--config FILE] [--force]
 mcp-lint init-config [--path .mcp-lint.toml] [--force]
 mcp-lint rules [--format terminal|json]
 mcp-lint explain RULE  # what a rule finds and how to fix it, e.g. MPL-INJ-001
@@ -252,7 +254,7 @@ The core has no dependencies. YAML is handled in two tiers:
 |---|---|
 | `0` | No finding at or above `--fail-on` (default `high`) |
 | `1` | At least one finding at or above `--fail-on` |
-| `2` | Usage error: bad path, config or baseline |
+| `2` | Usage error: bad path, config, baseline or lock file |
 
 ### What gets scanned
 
@@ -306,6 +308,8 @@ Skipped: `.git`, `node_modules`, virtualenvs (any dir with `pyvenv.cfg`), `__pyc
 | `MPL-PRV-011` Agent settings run shell commands automatically | medium | Hooks, `apiKeyHelper`, `statusLine`, Gemini tool discovery and Codex `notify` commands in a project or plugin run on their own when the agent starts or uses a tool. Escalates when the command touches secrets or a collector. |
 | `MPL-PRV-012` Agent settings redirect API traffic or weaken TLS | high | `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL` or a proxy in project/server `env` sends every request, API key included, to another host; `NODE_TLS_REJECT_UNAUTHORIZED=0` or a custom CA bundle allows interception. |
 | `MPL-PRV-013` Package name imitates a well-known MCP server | high | `npx`/`uvx`/`docker run` package one or two edits away from a popular server (`server-filesytem`), a look-alike npm scope (`@modelcontextprotocal`) or non-ASCII letters in the name. |
+| `MPL-CHG-001` Approved definition changed | high | A tool, server entry, skill or prompt differs from the version recorded with `mcp-lint pin` (a "rug pull" when the new version is poisoned). Reported only with `--lock`. |
+| `MPL-CHG-002` Definition was never approved | high | A tool, server entry or file is not in the lock file, so it was added after the last review. Reported only with `--lock`. |
 <!-- rules-table:end -->
 
 "signal" rules never report on their own; they only become findings when the correlation engine pairs them with something else.
@@ -333,7 +337,7 @@ Hidden payloads are decoded so you can read them: Unicode tag characters (ASCII 
 ### What it does not catch
 
 - **Runtime behaviour.** A server whose *code* exfiltrates data while its config and descriptions look clean will pass. `mcp-lint` reads metadata; it does not audit server source or binaries.
-- **Rug pulls.** Tool descriptions a remote server sends *after* you approved it are not in any file. Pin versions (`MPL-PRV-006`) and re-scan when you upgrade.
+- **Live changes on remote servers.** Tool descriptions a remote server sends are not in any file. Pin versions (`MPL-PRV-006`), and use a [lock file](#lock-file-catch-changes-after-approval) for everything that is on disk.
 - **Novel phrasing.** Injection text that avoids every known pattern, is written in a language the rules do not cover, or is spread over files in a way that `MPL-INJ-009` does not follow (long chains, scripts, no explicit path) can slip through. This is a linter, not a guarantee.
 - **Intent.** `mcp-lint` cannot tell whether `webhook.site` in your own debugging skill is malicious. That is what `allowlist` and `[[ignore]]` are for.
 
@@ -373,6 +377,20 @@ mcp-lint scan . --baseline .mcp-lint-baseline.json          # fail only on new o
 Fingerprints ignore line numbers, so edits elsewhere in a file do not resurrect baselined findings.
 
 `--baseline` and the config file stack, in this order: `exclude` decides which files are read, then `min_severity`, `disable` and `[[ignore]]` drop findings (counted as `suppressed`), and only the remaining findings are compared with the baseline (counted as `baselined`). `--fail-on` is evaluated last, on what is left; a `--fail-on` flag beats `fail_on` in the config. Only the file passed with `--config` is used; a `.mcp-lint.toml` inside the scanned directory is never applied or merged.
+
+### Lock file: catch changes after approval
+
+A tool can be harmless when you review it and poisoned in the next update (a "rug pull"). Record what you approved, then compare on every scan:
+
+```bash
+mcp-lint pin .                                  # writes mcp-lint.lock.json, commit it
+mcp-lint scan . --lock mcp-lint.lock.json       # fails when something changed or was added
+mcp-lint pin . --force                          # approve the new state after a review
+```
+
+Changed items are `MPL-CHG-001`, new ones `MPL-CHG-002`; for a tool description the finding shows the text before and after. Run `pin` and `scan` on the same path with the same `--config`. Server entries are stored as hashes only, so tokens in `env` do not end up in the lock file. Never use a lock file that came with the package you are checking.
+
+Remote servers send their tool list at runtime. To cover one, save its `tools/list` response as JSON, pin that file, and compare a fresh copy later.
 
 ## GitHub Actions
 

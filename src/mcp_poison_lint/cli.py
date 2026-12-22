@@ -14,12 +14,14 @@ from pathlib import Path, PureWindowsPath
 from . import __version__
 from .config import TEMPLATE, Config, ConfigError
 from .engine import load_baseline, scan_path
+from .lock import Pin, dump_lock, load_lock
 from .models import Severity
 from .pool import auto_jobs
 from .reporters import FORMATS, render
 
 SEVERITIES = [s.value for s in Severity]
 COMMAND_NAMES = ("mcp-lint", "mcp-poison-lint")
+LOCK_NAME = "mcp-lint.lock.json"
 EXIT_OK, EXIT_FINDINGS, EXIT_ERROR = 0, 1, 2
 
 
@@ -95,10 +97,21 @@ def build_parser(prog: str | None = None) -> argparse.ArgumentParser:
     )
     scan.add_argument("-c", "--config", type=Path, help="config file (never auto-loaded from the scanned, untrusted directory)")
     scan.add_argument("--baseline", type=Path, help="JSON report of known findings to suppress")
+    scan.add_argument("--lock", type=Path, help="lock file from `pin`: report everything that changed or was added since")
     scan.add_argument("-o", "--output", type=Path, help="write the report to a file instead of stdout")
     scan.add_argument("--min-severity", choices=SEVERITIES, default=None, help="hide findings below this severity")
     scan.add_argument("--no-color", action="store_true", help="disable ANSI colours")
     scan.add_argument("-j", "--jobs", type=_jobs, default=0, metavar="N", help="worker processes for large scans (default: automatic, 1: off)")
+
+    pin = sub.add_parser(
+        "pin",
+        help="approve the current tools, servers and prompts (writes a lock file)",
+        description="Record a hash of every tool, server entry, skill and prompt. `scan --lock` then reports changes.",
+    )
+    pin.add_argument("path", nargs="?", type=Path, default=Path("."), help="file or directory to pin (default: .)")
+    pin.add_argument("-o", "--output", type=Path, default=Path(LOCK_NAME), help=f"where to write (default: ./{LOCK_NAME})")
+    pin.add_argument("-c", "--config", type=Path, help="config file, use the same one for scan")
+    pin.add_argument("--force", action="store_true", help="replace an existing lock file, approving all changes")
 
     init = sub.add_parser("init-config", help="write a commented .mcp-lint.toml")
     init.add_argument("--path", type=Path, default=Path(".mcp-lint.toml"), help="where to write (default: ./.mcp-lint.toml)")
@@ -136,7 +149,23 @@ def _cmd_scan(args: argparse.Namespace) -> int:
             print(f"{_prog_name()}: error: cannot load baseline {args.baseline}: {exc}", file=sys.stderr)
             return EXIT_ERROR
 
-    report = scan_path(target, config=config, baseline=baseline, fail_on=fail_on, jobs=args.jobs or auto_jobs())
+    lock = None
+    if args.lock:
+        try:
+            lock = load_lock(args.lock)
+        except (OSError, ValueError) as exc:
+            print(f"{_prog_name()}: error: cannot load lock {args.lock}: {exc}", file=sys.stderr)
+            return EXIT_ERROR
+
+    report = scan_path(
+        target,
+        config=config,
+        baseline=baseline,
+        fail_on=fail_on,
+        jobs=args.jobs or auto_jobs(),
+        lock=lock,
+        own_files=[args.lock] if args.lock else [],
+    )
     if not args.config:
         untrusted = Config.find(root)
         if untrusted is not None:
@@ -166,6 +195,34 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         sys.stdout.write(text)
         sys.stdout.flush()
     return EXIT_OK if report.passed else EXIT_FINDINGS
+
+
+def _cmd_pin(args: argparse.Namespace) -> int:
+    path: Path = args.output
+    if not args.path.exists():
+        print(f"{_prog_name()}: error: path not found: {args.path}", file=sys.stderr)
+        return EXIT_ERROR
+    if path.exists() and not args.force:
+        print(f"{_prog_name()}: error: {path} already exists (use --force to approve the current state)", file=sys.stderr)
+        return EXIT_ERROR
+    try:
+        config = Config.load(args.config) if args.config else Config()
+    except ConfigError as exc:
+        print(f"{_prog_name()}: error: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    pins: dict[str, list[Pin]] = {}
+    report = scan_path(args.path, config=config, jobs=auto_jobs(), pins=pins, own_files=[path])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(dump_lock(pins), encoding="utf-8", newline="\n")
+    kinds = [p.kind for items in pins.values() for p in items]
+    print(f"Pinned {kinds.count('file')} file(s), {kinds.count('tool')} tool(s), {kinds.count('server')} server(s) -> {path}")
+    if not report.passed:
+        print(
+            f"{_prog_name()}: warning: the pinned state has {len(report.findings)} finding(s), some at or above "
+            f"{report.fail_on.value}; review them with `{_prog_name()} scan`",
+            file=sys.stderr,
+        )
+    return EXIT_OK
 
 
 def _cmd_init(args: argparse.Namespace) -> int:
@@ -231,6 +288,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "scan":
         return _cmd_scan(args)
+    if args.command == "pin":
+        return _cmd_pin(args)
     if args.command == "init-config":
         return _cmd_init(args)
     if args.command == "rules":

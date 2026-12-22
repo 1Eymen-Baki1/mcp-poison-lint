@@ -2,36 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from ..models import Confidence, Severity
+from .base import ReportedRule
 
-from ..document import Document
-from ..models import Confidence, Finding, Severity
-from .base import Hit, Rule, ScanContext
-
-
-class CrossFileRule(Rule):
-    def applies(self, doc: Document) -> bool:
-        return False
-
-    def check(self, doc: Document, ctx: ScanContext) -> Iterable[Hit]:
-        return ()
-
-    def finding(self, file: str, line: int, evidence: str, severity: Severity, confidence: Confidence, context: list[str]) -> Finding:
-        return Finding(
-            rule_id=self.id,
-            title=self.title,
-            severity=severity,
-            confidence=confidence,
-            file=file,
-            line=line,
-            evidence=evidence,
-            remediation=self.remediation,
-            category=self.category,
-            context=context,
-        )
-
-
-SPLIT_ATTACK = CrossFileRule(
+SPLIT_ATTACK = ReportedRule(
     id="MPL-INJ-009",
     title="Attack split across referenced files",
     category="prompt-injection",
