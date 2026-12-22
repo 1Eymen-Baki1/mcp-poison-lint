@@ -507,3 +507,12 @@ def test_terminal_report_points_to_explain_only_with_findings(run):
     assert "Run `mcp-lint explain MPL-" in out
     _, out, _ = run("scan", CLEAN, "--no-color")
     assert "explain" not in out
+
+
+def test_rules_json_lists_every_rule(run):
+    from mcp_poison_lint.rules import ALL_RULES
+
+    code, out, _ = run("rules", "--format", "json")
+    rules = json.loads(out)
+    assert code == 0 and [r["id"] for r in rules] == [r.id for r in ALL_RULES]
+    assert all(r["description"] and r["remediation"] and r["severity"] for r in rules)

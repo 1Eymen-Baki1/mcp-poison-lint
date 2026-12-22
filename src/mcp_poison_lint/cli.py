@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 import textwrap
@@ -93,7 +94,8 @@ def build_parser(prog: str | None = None) -> argparse.ArgumentParser:
     init.add_argument("--path", type=Path, default=Path(".mcp-lint.toml"), help="where to write (default: ./.mcp-lint.toml)")
     init.add_argument("--force", action="store_true", help="overwrite an existing file")
 
-    sub.add_parser("rules", help="list all rules")
+    rules = sub.add_parser("rules", help="list all rules")
+    rules.add_argument("-f", "--format", choices=("terminal", "json"), default="terminal", help="output format (default: terminal)")
     explain = sub.add_parser("explain", help="describe one rule and how to fix its findings")
     explain.add_argument("rule_id", metavar="RULE", help="rule id, e.g. MPL-INJ-001 (the MPL- prefix is optional)")
     return parser
@@ -167,9 +169,25 @@ def _cmd_init(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-def _cmd_rules() -> int:
+def _cmd_rules(fmt: str = "terminal") -> int:
     from .rules import ALL_RULES
 
+    if fmt == "json":
+        rules = [
+            {
+                "id": r.id,
+                "title": r.title,
+                "category": r.category,
+                "severity": r.severity.value,
+                "confidence": r.confidence.value,
+                "signal_only": r.signal_only,
+                "description": r.description,
+                "remediation": r.remediation,
+            }
+            for r in ALL_RULES
+        ]
+        print(json.dumps(rules, indent=2, ensure_ascii=False))
+        return EXIT_OK
     width = max(len(r.title) for r in ALL_RULES)
     print(f"{'RULE':<12} {'DEFAULT':<9} {'CATEGORY':<17} {'TITLE':<{width}}")
     for r in ALL_RULES:
@@ -204,7 +222,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "init-config":
         return _cmd_init(args)
     if args.command == "rules":
-        return _cmd_rules()
+        return _cmd_rules(args.format)
     if args.command == "explain":
         return _cmd_explain(args.rule_id)
     return EXIT_ERROR  # pragma: no cover

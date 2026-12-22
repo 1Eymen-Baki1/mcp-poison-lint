@@ -2,6 +2,6 @@
 
 Focus: design and marketing.
 
-- **Done (last round):** `assets/demo.gif` re-encoded from 1.9 MB to 1.4 MB with the same size, frames and speed.
-- **Next:** `mcp-lint rules --format json`.
+- **Done (last round):** `mcp-lint rules --format json` for scripts and editor integrations.
 - **Next:** suggest the closest rule id when `mcp-lint explain` gets an unknown one.
+- **Next:** a short `SECURITY.md` that says how to report a vulnerability.
