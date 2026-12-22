@@ -2,6 +2,6 @@
 
 Focus: design and marketing.
 
-- **Done (last round):** clearer PyPI description and more search keywords in `pyproject.toml` (visible after the next release).
-- **Next:** shrink `assets/demo.gif` (1.9 MB).
+- **Done (last round):** `assets/demo.gif` re-encoded from 1.9 MB to 1.4 MB with the same size, frames and speed.
 - **Next:** `mcp-lint rules --format json`.
+- **Next:** suggest the closest rule id when `mcp-lint explain` gets an unknown one.
