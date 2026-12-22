@@ -2,6 +2,6 @@
 
 Focus: design and marketing.
 
-- **Done (last round):** README "Badge" section with a "scanned with mcp-poison-lint" badge other projects can copy.
-- **Next:** a sharper PyPI description and keywords in `pyproject.toml`.
-- **Next:** shrink `assets/demo.gif` (1.9 MB); later `mcp-lint rules --format json`.
+- **Done (last round):** clearer PyPI description and more search keywords in `pyproject.toml` (visible after the next release).
+- **Next:** shrink `assets/demo.gif` (1.9 MB).
+- **Next:** `mcp-lint rules --format json`.

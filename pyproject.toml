@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mcp-poison-lint"
 dynamic = ["version"]
-description = "Offline static scanner for poisoned MCP configs, SKILL.md files, agent prompts and tool definitions."
+description = "Offline security linter for MCP servers, SKILL.md files and agent prompts: finds prompt injection, tool poisoning, hidden text and secret exfiltration."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
@@ -21,6 +21,13 @@ keywords = [
   "linter",
   "sarif",
   "ai-agents",
+  "ai-security",
+  "llm-security",
+  "agent-skills",
+  "mcp-server",
+  "claude-code",
+  "cursor",
+  "static-analysis",
 ]
 classifiers = [
   "Development Status :: 4 - Beta",
