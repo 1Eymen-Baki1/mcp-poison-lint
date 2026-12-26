@@ -9,10 +9,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   test:
     name: pytest (py${{ matrix.python }}, ${{ matrix.os }}${{ matrix.extras == 'dev,yaml' && ', +PyYAML' || '' }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ startsWith(matrix.os, 'macos') && vars.MACOS_RUNNER || matrix.os }}
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -23,12 +28,18 @@ jobs:
           # the optional PyYAML code path, on the oldest and newest supported Python
           - { os: ubuntu-latest, python: "3.11", extras: "dev,yaml" }
           - { os: ubuntu-latest, python: "3.14", extras: "dev,yaml" }
+        exclude:
+          - { os: macos-latest, python: "3.11" }
+          - { os: macos-latest, python: "3.12" }
+          - { os: macos-latest, python: "3.13" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
           allow-prereleases: true
+          cache: pip
+          cache-dependency-path: pyproject.toml
       - name: Install
         run: python -m pip install -e ".[${{ matrix.extras }}]"
       - name: Both console scripts are on PATH
@@ -50,6 +61,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
       - name: Install mcp-poison-lint (non-editable, like a user would)
         run: python -m pip install .
 
@@ -85,7 +98,8 @@ jobs:
         run: mcp-lint scan tests/fixtures/clean_skill --fail-on low
   action:
     name: composite action (uses ./, ${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ startsWith(matrix.os, 'macos') && vars.MACOS_RUNNER || matrix.os }}
+    timeout-minutes: 25
     needs: test
     strategy:
       fail-fast: false
@@ -96,6 +110,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
 
       - name: Clean sample passes
         uses: ./
