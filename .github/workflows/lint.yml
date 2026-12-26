@@ -16,22 +16,18 @@ concurrency:
 jobs:
   test:
     name: pytest (py${{ matrix.python }}, ${{ matrix.os }}${{ matrix.extras == 'dev,yaml' && ', +PyYAML' || '' }})
-    runs-on: ${{ startsWith(matrix.os, 'macos') && vars.MACOS_RUNNER || matrix.os }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest] # macOS runs in macos.yml
         python: ["3.11", "3.12", "3.13", "3.14"]
         extras: ["dev"]
         include:
           # the optional PyYAML code path, on the oldest and newest supported Python
           - { os: ubuntu-latest, python: "3.11", extras: "dev,yaml" }
           - { os: ubuntu-latest, python: "3.14", extras: "dev,yaml" }
-        exclude:
-          - { os: macos-latest, python: "3.11" }
-          - { os: macos-latest, python: "3.12" }
-          - { os: macos-latest, python: "3.13" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -98,13 +94,13 @@ jobs:
         run: mcp-lint scan tests/fixtures/clean_skill --fail-on low
   action:
     name: composite action (uses ./, ${{ matrix.os }})
-    runs-on: ${{ startsWith(matrix.os, 'macos') && vars.MACOS_RUNNER || matrix.os }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     needs: test
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest] # macOS runs in macos.yml
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
